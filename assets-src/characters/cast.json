@@ -1,0 +1,219 @@
+{
+  "_comment": "The eight Jumble Games contestants. Fictional people, built with MakeHuman (MPFB2, CC0 assets). Phenotype values are MakeHuman macro sliders in 0..1 (age 0.5 = 25 years, 0.577 = 35, 0.654 = 45, 0.731 = 55; 0.433 = 22). Rebuild with tools/characters/build.sh.",
+  "uniform": {
+    "top_roughness": 0.72,
+    "trousers_color": "#24272e",
+    "trousers_roughness": 0.85,
+    "shoes": "shoes05"
+  },
+  "contestants": [
+    {
+      "id": "dami",
+      "seat": 0,
+      "seat_color": "#4FC8FF",
+      "sex": "male",
+      "phenotype": {
+        "gender": 1.0,
+        "age": 0.523,
+        "muscle": 0.68,
+        "weight": 0.52,
+        "proportions": 0.7,
+        "height": 0.56,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "race": {
+          "african": 1.0,
+          "asian": 0.0,
+          "caucasian": 0.0
+        }
+      },
+      "skin": "young_african_male",
+      "hair": "short01",
+      "hair_tint": "#1b1310",
+      "eyebrows": "eyebrow002",
+      "eyes": "brown"
+    },
+    {
+      "id": "rosa",
+      "seat": 1,
+      "seat_color": "#FFB020",
+      "sex": "female",
+      "phenotype": {
+        "gender": 0.0,
+        "age": 0.577,
+        "muscle": 0.5,
+        "weight": 0.56,
+        "proportions": 0.6,
+        "height": 0.45,
+        "cupsize": 0.55,
+        "firmness": 0.55,
+        "race": {
+          "african": 0.15,
+          "asian": 0.2,
+          "caucasian": 0.65
+        }
+      },
+      "skin": "middleage_caucasian_female",
+      "hair": "ponytail01",
+      "hair_tint": "#2a1a12",
+      "eyebrows": "eyebrow010",
+      "eyes": "brown"
+    },
+    {
+      "id": "kenji",
+      "seat": 2,
+      "seat_color": "#8EE04A",
+      "sex": "male",
+      "phenotype": {
+        "gender": 1.0,
+        "age": 0.433,
+        "muscle": 0.5,
+        "weight": 0.42,
+        "proportions": 0.6,
+        "height": 0.5,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "race": {
+          "african": 0.0,
+          "asian": 1.0,
+          "caucasian": 0.0
+        }
+      },
+      "skin": "young_asian_male",
+      "hair": "short04",
+      "hair_tint": "#120f0e",
+      "eyebrows": "eyebrow001",
+      "eyes": "brown"
+    },
+    {
+      "id": "aisha",
+      "seat": 3,
+      "seat_color": "#1FD1C1",
+      "sex": "female",
+      "phenotype": {
+        "gender": 0.0,
+        "age": 0.5,
+        "muscle": 0.5,
+        "weight": 0.45,
+        "proportions": 0.7,
+        "height": 0.7,
+        "cupsize": 0.5,
+        "firmness": 0.6,
+        "race": {
+          "african": 0.9,
+          "asian": 0.0,
+          "caucasian": 0.1
+        }
+      },
+      "skin": "young_african_female",
+      "hair": "long01",
+      "hair_tint": "#120d0b",
+      "eyebrows": "eyebrow010",
+      "eyes": "brown"
+    },
+    {
+      "id": "bjorn",
+      "seat": 4,
+      "seat_color": "#3D8BFF",
+      "sex": "male",
+      "phenotype": {
+        "gender": 1.0,
+        "age": 0.654,
+        "muscle": 0.6,
+        "weight": 0.74,
+        "proportions": 0.55,
+        "height": 0.72,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "race": {
+          "african": 0.0,
+          "asian": 0.0,
+          "caucasian": 1.0
+        }
+      },
+      "skin": "middleage_caucasian_male",
+      "hair": null,
+      "hair_tint": null,
+      "eyebrows": "eyebrow005",
+      "eyes": "blue"
+    },
+    {
+      "id": "priya",
+      "seat": 5,
+      "seat_color": "#9A6BFF",
+      "sex": "female",
+      "phenotype": {
+        "gender": 0.0,
+        "age": 0.554,
+        "muscle": 0.45,
+        "weight": 0.4,
+        "proportions": 0.65,
+        "height": 0.45,
+        "cupsize": 0.5,
+        "firmness": 0.55,
+        "race": {
+          "african": 0.2,
+          "asian": 0.3,
+          "caucasian": 0.5
+        }
+      },
+      "skin": "young_asian_female",
+      "hair": "braid01",
+      "hair_tint": "#140e0b",
+      "eyebrows": "eyebrow010",
+      "eyes": "brown"
+    },
+    {
+      "id": "marcus",
+      "seat": 6,
+      "seat_color": "#F255C8",
+      "sex": "male",
+      "phenotype": {
+        "gender": 1.0,
+        "age": 0.731,
+        "muscle": 0.55,
+        "weight": 0.66,
+        "proportions": 0.5,
+        "height": 0.56,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "race": {
+          "african": 1.0,
+          "asian": 0.0,
+          "caucasian": 0.0
+        }
+      },
+      "skin": "old_african_male",
+      "hair": "short02",
+      "hair_tint": "#a29d97",
+      "eyebrows": "eyebrow007",
+      "eyes": "brownlight"
+    },
+    {
+      "id": "lena",
+      "seat": 7,
+      "seat_color": "#E9E4D8",
+      "sex": "female",
+      "phenotype": {
+        "gender": 0.0,
+        "age": 0.433,
+        "muscle": 0.45,
+        "weight": 0.38,
+        "proportions": 0.7,
+        "height": 0.38,
+        "cupsize": 0.45,
+        "firmness": 0.6,
+        "race": {
+          "african": 0.0,
+          "asian": 0.0,
+          "caucasian": 1.0
+        }
+      },
+      "skin": "young_caucasian_female",
+      "hair": "bob02",
+      "hair_tint": null,
+      "eyebrows": "eyebrow011",
+      "eyes": "lightblue"
+    }
+  ]
+}
