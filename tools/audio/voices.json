@@ -1,0 +1,5 @@
+{
+  "_comment": "Kokoro v1.0 voices, chosen on the author's published quality grades (VOICES.md): af_bella A- (energetic) for the lead, af_heart A for the analyst. Every male voice is graded C+ or lower. Change and rerun make_voice.py --force.",
+  "lead": { "voice": "af_bella", "lang": "en-us", "speed": 1.0, "speed_hype": 1.06 },
+  "co": { "voice": "af_heart", "lang": "en-us", "speed": 0.93, "speed_hype": 0.97 }
+}

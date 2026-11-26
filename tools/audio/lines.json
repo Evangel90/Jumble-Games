@@ -1,0 +1,1318 @@
+[
+ {
+  "group": "intro",
+  "who": "lead",
+  "hype": true,
+  "key": "intro.1",
+  "text": "Good evening, and welcome to a packed Jumble Dome! Eight players, thirty-two tiles, and trapdoors that nobody in this building can see!"
+ },
+ {
+  "group": "intro",
+  "who": "lead",
+  "hype": true,
+  "key": "intro.2",
+  "text": "What a night we have in store! It's Jumble Games, round one, the Trapdoor Floor!"
+ },
+ {
+  "group": "introCo",
+  "who": "co",
+  "hype": false,
+  "key": "intro.co.1",
+  "text": "And that's the beauty of it, Max. The floor is encrypted on-chain. Not the players, not the producers, not even us."
+ },
+ {
+  "group": "introCo",
+  "who": "co",
+  "hype": false,
+  "key": "intro.co.2",
+  "text": "The trapdoors are drawn by encrypted randomness, right there on the chain. Nobody can peek, and nobody can rig them."
+ },
+ {
+  "group": "choose",
+  "who": "lead",
+  "hype": true,
+  "key": "choose.1",
+  "text": "And we're underway! Thirty seconds on the clock. Pick your tile!"
+ },
+ {
+  "group": "choose",
+  "who": "lead",
+  "hype": true,
+  "key": "choose.2",
+  "text": "Here we go! Thirty-two tiles, and some of them are deadly. Choose wisely!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.1.n1",
+  "text": "Round One! Same floor, fresh trapdoors. Pick your tile!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.1.n2",
+  "text": "Round Two! Same floor, fresh trapdoors. Pick your tile!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.1.n3",
+  "text": "Round Three! Same floor, fresh trapdoors. Pick your tile!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.1.n4",
+  "text": "Round Four! Same floor, fresh trapdoors. Pick your tile!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.1.n5",
+  "text": "Round Five! Same floor, fresh trapdoors. Pick your tile!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.1.n6",
+  "text": "Round Six! Same floor, fresh trapdoors. Pick your tile!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.1.n7",
+  "text": "Round Seven! Same floor, fresh trapdoors. Pick your tile!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.2.n1",
+  "text": "Here comes round One! Thirty seconds, and the holes aren't going anywhere!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.2.n2",
+  "text": "Here comes round Two! Thirty seconds, and the holes aren't going anywhere!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.2.n3",
+  "text": "Here comes round Three! Thirty seconds, and the holes aren't going anywhere!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.2.n4",
+  "text": "Here comes round Four! Thirty seconds, and the holes aren't going anywhere!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.2.n5",
+  "text": "Here comes round Five! Thirty seconds, and the holes aren't going anywhere!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.2.n6",
+  "text": "Here comes round Six! Thirty seconds, and the holes aren't going anywhere!"
+ },
+ {
+  "group": "chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "again.2.n7",
+  "text": "Here comes round Seven! Thirty seconds, and the holes aren't going anywhere!"
+ },
+ {
+  "group": "roundCo",
+  "who": "co",
+  "hype": false,
+  "key": "round.co.1",
+  "text": "Careful now. A tile that held last round could have a brand new trapdoor under it."
+ },
+ {
+  "group": "roundCo",
+  "who": "co",
+  "hype": false,
+  "key": "round.co.2",
+  "text": "Those open holes are out of play. Everywhere else, the danger starts again from scratch."
+ },
+ {
+  "group": "spectate",
+  "who": "lead",
+  "hype": true,
+  "key": "spectate.1",
+  "text": "You're out of this one, but stay with us. Let's see who's left standing!"
+ },
+ {
+  "group": "firstPick",
+  "who": "lead",
+  "hype": true,
+  "key": "pick.1",
+  "text": "Ooh, you've gone for that one! Brave, very brave!"
+ },
+ {
+  "group": "firstPick",
+  "who": "lead",
+  "hype": true,
+  "key": "pick.2",
+  "text": "Interesting choice! Let's see if it holds!"
+ },
+ {
+  "group": "changePick",
+  "who": "lead",
+  "hype": true,
+  "key": "repick.1",
+  "text": "Oh, a change of heart!"
+ },
+ {
+  "group": "changePick",
+  "who": "lead",
+  "hype": true,
+  "key": "repick.2",
+  "text": "Second thoughts! Can't blame you!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.1.dami",
+  "text": "Dami commits!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.1.rosa",
+  "text": "Rosa commits!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.1.kenji",
+  "text": "Kenji commits!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.1.aisha",
+  "text": "Aisha commits!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.1.bjorn",
+  "text": "Bjorn commits!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.1.priya",
+  "text": "Priya commits!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.1.marcus",
+  "text": "Marcus commits!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.1.lena",
+  "text": "Lena commits!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.2.dami",
+  "text": "And Dami has locked it in!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.2.rosa",
+  "text": "And Rosa has locked it in!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.2.kenji",
+  "text": "And Kenji has locked it in!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.2.aisha",
+  "text": "And Aisha has locked it in!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.2.bjorn",
+  "text": "And Bjorn has locked it in!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.2.priya",
+  "text": "And Priya has locked it in!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.2.marcus",
+  "text": "And Marcus has locked it in!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.2.lena",
+  "text": "And Lena has locked it in!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.3.dami",
+  "text": "Dami makes the call!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.3.rosa",
+  "text": "Rosa makes the call!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.3.kenji",
+  "text": "Kenji makes the call!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.3.aisha",
+  "text": "Aisha makes the call!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.3.bjorn",
+  "text": "Bjorn makes the call!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.3.priya",
+  "text": "Priya makes the call!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.3.marcus",
+  "text": "Marcus makes the call!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.3.lena",
+  "text": "Lena makes the call!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.4.dami",
+  "text": "Out goes Dami!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.4.rosa",
+  "text": "Out goes Rosa!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.4.kenji",
+  "text": "Out goes Kenji!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.4.aisha",
+  "text": "Out goes Aisha!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.4.bjorn",
+  "text": "Out goes Bjorn!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.4.priya",
+  "text": "Out goes Priya!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.4.marcus",
+  "text": "Out goes Marcus!"
+ },
+ {
+  "group": "seal",
+  "who": "lead",
+  "hype": true,
+  "key": "seal.4.lena",
+  "text": "Out goes Lena!"
+ },
+ {
+  "group": "bumped",
+  "who": "lead",
+  "hype": true,
+  "key": "bumped.1.dami",
+  "text": "Dami got there first! Find another tile!"
+ },
+ {
+  "group": "bumped",
+  "who": "lead",
+  "hype": true,
+  "key": "bumped.1.rosa",
+  "text": "Rosa got there first! Find another tile!"
+ },
+ {
+  "group": "bumped",
+  "who": "lead",
+  "hype": true,
+  "key": "bumped.1.kenji",
+  "text": "Kenji got there first! Find another tile!"
+ },
+ {
+  "group": "bumped",
+  "who": "lead",
+  "hype": true,
+  "key": "bumped.1.aisha",
+  "text": "Aisha got there first! Find another tile!"
+ },
+ {
+  "group": "bumped",
+  "who": "lead",
+  "hype": true,
+  "key": "bumped.1.bjorn",
+  "text": "Bjorn got there first! Find another tile!"
+ },
+ {
+  "group": "bumped",
+  "who": "lead",
+  "hype": true,
+  "key": "bumped.1.priya",
+  "text": "Priya got there first! Find another tile!"
+ },
+ {
+  "group": "bumped",
+  "who": "lead",
+  "hype": true,
+  "key": "bumped.1.marcus",
+  "text": "Marcus got there first! Find another tile!"
+ },
+ {
+  "group": "bumped",
+  "who": "lead",
+  "hype": true,
+  "key": "bumped.1.lena",
+  "text": "Lena got there first! Find another tile!"
+ },
+ {
+  "group": "tenSeconds",
+  "who": "lead",
+  "hype": true,
+  "key": "ten.1",
+  "text": "Ten seconds! Ten seconds to go! Get it locked in!"
+ },
+ {
+  "group": "lock",
+  "who": "lead",
+  "hype": true,
+  "key": "lock.1",
+  "text": "That's it! Everybody's locked in! And the lights go... OUT!"
+ },
+ {
+  "group": "lock",
+  "who": "lead",
+  "hype": true,
+  "key": "lock.2",
+  "text": "Time's up! Everybody's committed! Kill the lights!"
+ },
+ {
+  "group": "blackoutCo",
+  "who": "co",
+  "hype": false,
+  "key": "dark.co.1",
+  "text": "Everyone can see where everyone's standing. The secret is the floor: the chain works out who's on a trapdoor without ever seeing it."
+ },
+ {
+  "group": "blackoutCo",
+  "who": "co",
+  "hype": false,
+  "key": "dark.co.2",
+  "text": "That's fully homomorphic encryption for you. Maths on secrets, out in the open."
+ },
+ {
+  "group": "blackoutCo",
+  "who": "co",
+  "hype": false,
+  "key": "dark.co.3",
+  "text": "And the decryption is shared across a whole network of key holders. Nobody can do it alone."
+ },
+ {
+  "group": "blackoutLead",
+  "who": "lead",
+  "hype": true,
+  "key": "dark.1",
+  "text": "You could hear a pin drop in here!"
+ },
+ {
+  "group": "blackoutLead",
+  "who": "lead",
+  "hype": true,
+  "key": "dark.2",
+  "text": "Somebody out there is standing on thin air, and they don't know it yet!"
+ },
+ {
+  "group": "blackoutLead",
+  "who": "lead",
+  "hype": true,
+  "key": "dark.3",
+  "text": "The tension in this stadium is unbearable!"
+ },
+ {
+  "group": "blackoutLead",
+  "who": "lead",
+  "hype": true,
+  "key": "dark.4",
+  "text": "Hearts are pounding! Come on, give us the verdict!"
+ },
+ {
+  "group": "walkout",
+  "who": "lead",
+  "hype": true,
+  "key": "walk.1",
+  "text": "The verdict is in! Here we go!"
+ },
+ {
+  "group": "walkout",
+  "who": "lead",
+  "hype": true,
+  "key": "walk.2",
+  "text": "The chain has spoken! Let's find out!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.1.dami",
+  "text": "Dami... SAFE!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.1.rosa",
+  "text": "Rosa... SAFE!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.1.kenji",
+  "text": "Kenji... SAFE!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.1.aisha",
+  "text": "Aisha... SAFE!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.1.bjorn",
+  "text": "Bjorn... SAFE!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.1.priya",
+  "text": "Priya... SAFE!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.1.marcus",
+  "text": "Marcus... SAFE!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.1.lena",
+  "text": "Lena... SAFE!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.2.dami",
+  "text": "Dami is STILL STANDING!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.2.rosa",
+  "text": "Rosa is STILL STANDING!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.2.kenji",
+  "text": "Kenji is STILL STANDING!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.2.aisha",
+  "text": "Aisha is STILL STANDING!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.2.bjorn",
+  "text": "Bjorn is STILL STANDING!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.2.priya",
+  "text": "Priya is STILL STANDING!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.2.marcus",
+  "text": "Marcus is STILL STANDING!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.2.lena",
+  "text": "Lena is STILL STANDING!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.3.dami",
+  "text": "Dami survives!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.3.rosa",
+  "text": "Rosa survives!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.3.kenji",
+  "text": "Kenji survives!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.3.aisha",
+  "text": "Aisha survives!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.3.bjorn",
+  "text": "Bjorn survives!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.3.priya",
+  "text": "Priya survives!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.3.marcus",
+  "text": "Marcus survives!"
+ },
+ {
+  "group": "survive",
+  "who": "lead",
+  "hype": true,
+  "key": "safe.3.lena",
+  "text": "Lena survives!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.1.dami",
+  "text": "OH! Dami IS GONE!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.1.rosa",
+  "text": "OH! Rosa IS GONE!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.1.kenji",
+  "text": "OH! Kenji IS GONE!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.1.aisha",
+  "text": "OH! Aisha IS GONE!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.1.bjorn",
+  "text": "OH! Bjorn IS GONE!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.1.priya",
+  "text": "OH! Priya IS GONE!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.1.marcus",
+  "text": "OH! Marcus IS GONE!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.1.lena",
+  "text": "OH! Lena IS GONE!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.2.dami",
+  "text": "Down goes Dami! Straight through the floor!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.2.rosa",
+  "text": "Down goes Rosa! Straight through the floor!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.2.kenji",
+  "text": "Down goes Kenji! Straight through the floor!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.2.aisha",
+  "text": "Down goes Aisha! Straight through the floor!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.2.bjorn",
+  "text": "Down goes Bjorn! Straight through the floor!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.2.priya",
+  "text": "Down goes Priya! Straight through the floor!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.2.marcus",
+  "text": "Down goes Marcus! Straight through the floor!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.2.lena",
+  "text": "Down goes Lena! Straight through the floor!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.3.dami",
+  "text": "Dami drops into the pit!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.3.rosa",
+  "text": "Rosa drops into the pit!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.3.kenji",
+  "text": "Kenji drops into the pit!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.3.aisha",
+  "text": "Aisha drops into the pit!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.3.bjorn",
+  "text": "Bjorn drops into the pit!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.3.priya",
+  "text": "Priya drops into the pit!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.3.marcus",
+  "text": "Marcus drops into the pit!"
+ },
+ {
+  "group": "fall",
+  "who": "lead",
+  "hype": true,
+  "key": "fall.3.lena",
+  "text": "Lena drops into the pit!"
+ },
+ {
+  "group": "youNext",
+  "who": "lead",
+  "hype": true,
+  "key": "you.next",
+  "text": "And finally... it's YOU!"
+ },
+ {
+  "group": "youSafe",
+  "who": "lead",
+  "hype": true,
+  "key": "you.safe",
+  "text": "YOU'RE SAFE! WHAT A PICK! WHAT A PICK!"
+ },
+ {
+  "group": "youFall",
+  "who": "lead",
+  "hype": true,
+  "key": "you.fall",
+  "text": "Oh no! You've gone through! Down the well you go!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.1.n1",
+  "text": "And that's the round! One players still standing!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.1.n2",
+  "text": "And that's the round! Two players still standing!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.1.n3",
+  "text": "And that's the round! Three players still standing!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.1.n4",
+  "text": "And that's the round! Four players still standing!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.1.n5",
+  "text": "And that's the round! Five players still standing!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.1.n6",
+  "text": "And that's the round! Six players still standing!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.1.n7",
+  "text": "And that's the round! Seven players still standing!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.2.n1",
+  "text": "What a round! One survivors, and we go again!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.2.n2",
+  "text": "What a round! Two survivors, and we go again!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.2.n3",
+  "text": "What a round! Three survivors, and we go again!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.2.n4",
+  "text": "What a round! Four survivors, and we go again!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.2.n5",
+  "text": "What a round! Five survivors, and we go again!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.2.n6",
+  "text": "What a round! Six survivors, and we go again!"
+ },
+ {
+  "group": "results",
+  "who": "lead",
+  "hype": true,
+  "key": "results.2.n7",
+  "text": "What a round! Seven survivors, and we go again!"
+ },
+ {
+  "group": "resultsAll",
+  "who": "lead",
+  "hype": true,
+  "key": "results.all",
+  "text": "Unbelievable! Nobody fell! Every single one of them survives!"
+ },
+ {
+  "group": "resultsCo",
+  "who": "co",
+  "hype": false,
+  "key": "results.co.1",
+  "text": "And remember, those open trapdoors stay open. Next round, everyone knows where they are."
+ },
+ {
+  "group": "resultsCo",
+  "who": "co",
+  "hype": false,
+  "key": "results.co.2",
+  "text": "The picks were never the secret. The floor is, and most of it is still encrypted. The danger's still out there."
+ },
+ {
+  "group": "escalate",
+  "who": "lead",
+  "hype": true,
+  "key": "escalate.1",
+  "text": "Round three! And from now on, the trapdoors come in twice as fast!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.1.dami",
+  "text": "Dami's on a trapdoor! It's not opening!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.1.rosa",
+  "text": "Rosa's on a trapdoor! It's not opening!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.1.kenji",
+  "text": "Kenji's on a trapdoor! It's not opening!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.1.aisha",
+  "text": "Aisha's on a trapdoor! It's not opening!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.1.bjorn",
+  "text": "Bjorn's on a trapdoor! It's not opening!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.1.priya",
+  "text": "Priya's on a trapdoor! It's not opening!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.1.marcus",
+  "text": "Marcus's on a trapdoor! It's not opening!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.1.lena",
+  "text": "Lena's on a trapdoor! It's not opening!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.2.dami",
+  "text": "Dami is on a trapdoor! Hold on, hold on!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.2.rosa",
+  "text": "Rosa is on a trapdoor! Hold on, hold on!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.2.kenji",
+  "text": "Kenji is on a trapdoor! Hold on, hold on!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.2.aisha",
+  "text": "Aisha is on a trapdoor! Hold on, hold on!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.2.bjorn",
+  "text": "Bjorn is on a trapdoor! Hold on, hold on!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.2.priya",
+  "text": "Priya is on a trapdoor! Hold on, hold on!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.2.marcus",
+  "text": "Marcus is on a trapdoor! Hold on, hold on!"
+ },
+ {
+  "group": "held",
+  "who": "lead",
+  "hype": true,
+  "key": "held.2.lena",
+  "text": "Lena is on a trapdoor! Hold on, hold on!"
+ },
+ {
+  "group": "youHeld",
+  "who": "lead",
+  "hype": true,
+  "key": "you.held",
+  "text": "You're on a trapdoor! But it hasn't opened!"
+ },
+ {
+  "group": "wheel",
+  "who": "lead",
+  "hype": true,
+  "key": "wheel.1",
+  "text": "Too many down! It's the wheel! Encrypted randomness decides who stays!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.1.dami",
+  "text": "It lands on Dami! Dami stays alive!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.1.rosa",
+  "text": "It lands on Rosa! Rosa stays alive!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.1.kenji",
+  "text": "It lands on Kenji! Kenji stays alive!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.1.aisha",
+  "text": "It lands on Aisha! Aisha stays alive!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.1.bjorn",
+  "text": "It lands on Bjorn! Bjorn stays alive!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.1.priya",
+  "text": "It lands on Priya! Priya stays alive!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.1.marcus",
+  "text": "It lands on Marcus! Marcus stays alive!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.1.lena",
+  "text": "It lands on Lena! Lena stays alive!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.2.dami",
+  "text": "The wheel saves Dami!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.2.rosa",
+  "text": "The wheel saves Rosa!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.2.kenji",
+  "text": "The wheel saves Kenji!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.2.aisha",
+  "text": "The wheel saves Aisha!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.2.bjorn",
+  "text": "The wheel saves Bjorn!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.2.priya",
+  "text": "The wheel saves Priya!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.2.marcus",
+  "text": "The wheel saves Marcus!"
+ },
+ {
+  "group": "wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "wheelwin.2.lena",
+  "text": "The wheel saves Lena!"
+ },
+ {
+  "group": "youWheel",
+  "who": "lead",
+  "hype": true,
+  "key": "you.wheel",
+  "text": "It's YOU! The wheel keeps you in!"
+ },
+ {
+  "group": "wheelDrop",
+  "who": "lead",
+  "hype": true,
+  "key": "wheeldrop.1",
+  "text": "And for the rest... the doors open! Down they go!"
+ },
+ {
+  "group": "gameOver",
+  "who": "lead",
+  "hype": true,
+  "key": "over.1",
+  "text": "That's the Trapdoor Floor done! Four players go through to the Hidden Path!"
+ },
+ {
+  "group": "youThrough",
+  "who": "lead",
+  "hype": true,
+  "key": "you.through",
+  "text": "And you're through! On to game two!"
+ },
+ {
+  "group": "youOut",
+  "who": "lead",
+  "hype": true,
+  "key": "you.out",
+  "text": "Heartbreak! That's the end of the road for you tonight."
+ },
+ {
+  "group": "gameOverCo",
+  "who": "co",
+  "hype": false,
+  "key": "over.co.1",
+  "text": "And the rest of that floor stays encrypted until the tournament is over. Nobody knows how close they came."
+ }
+]
