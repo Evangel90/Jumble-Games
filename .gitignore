@@ -1,0 +1,15 @@
+# MakeHuman CC0 asset pack (286 MB): download per docs/CASTING.md
+assets-src/vendor/
+.DS_Store
+
+# Secrets
+.env
+.env.*
+
+# Mixamo source downloads: usable in the project, not redistributable as raw files.
+# Converted GLBs live in app/public; re-download sources per docs/CASTING.md.
+assets-src/characters/*.fbx
+assets-src/animations/
+
+# Voice audition clips (local tool output: tools/audio/audition.py)
+app/public/audio/audition/
