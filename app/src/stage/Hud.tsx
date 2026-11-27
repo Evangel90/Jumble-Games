@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MenuButton } from './GameMenu'
 import { useProgress } from '@react-three/drei'
 import { CAST, ESCALATE_ROUND, ME, TILE_COUNT, useRound, type ChainStep } from './trapdoor/round'
 import { useShow } from './show'
@@ -157,6 +158,7 @@ export function SoundToggle() {
   }, [])
   return (
     <div className="toggles">
+      <MenuButton />
       <button
         className={`sound ${voice ? '' : 'off'}`}
         title="Commentary voice (V). Captions stay on."
@@ -255,7 +257,7 @@ export function Hud() {
                       <b>Pick a tile.</b>{' '}
                       {st.round === 1
                         ? 'Some are trapdoors. Everyone sees where everyone stands; only the floor is secret.'
-                        : `${st.round >= ESCALATE_ROUND ? 'Trapdoors now come in twice as fast.' : 'Fresh trapdoors went in this round, even under tiles that held.'} ${TILE_COUNT - st.holes.size} tiles still in play.`}
+                        : `${st.round >= ESCALATE_ROUND ? 'Danger is up: each tile now has about a 1 in 4 chance of a new hidden trapdoor this round (it was 1 in 8).' : 'New hidden trapdoors were added this round (about 1 tile in 8), even under tiles that held before.'} ${TILE_COUNT - st.holes.size} tiles still in play.`}
                     </>
                   )}
                   <Timer left={left} />

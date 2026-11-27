@@ -115,7 +115,7 @@ function draw(ctx: CanvasRenderingContext2D, time: number) {
       const left = Math.max(0, Math.ceil(st.phaseLength - fx.t))
       title(ctx, `0:${String(left).padStart(2, '0')}`, H * 0.3, 170, left <= 5 && time % 1 < 0.5 ? '#ff3d5a' : '#ffffff')
       sub(
-        `ROUND ${st.round}  ·  ${TILE_COUNT - st.holes.size} TILES IN PLAY  ·  ${st.round >= ESCALATE_ROUND ? 'TRAPDOORS x2' : 'FRESH TRAPDOORS'}`,
+        `ROUND ${st.round}  ·  ${TILE_COUNT - st.holes.size} TILES IN PLAY  ·  ${st.round >= ESCALATE_ROUND ? 'NEW TRAPDOORS: 1 TILE IN 4' : 'NEW TRAPDOORS: 1 TILE IN 8'}`,
         H * 0.56,
         '#ffd34d',
         44,
