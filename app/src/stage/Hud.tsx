@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useProgress } from '@react-three/drei'
-import { CAST, ESCALATE_ROUND, ME, TILE_COUNT, useRound } from './trapdoor/round'
+import { CAST, ESCALATE_ROUND, ME, TILE_COUNT, useRound, type ChainStep } from './trapdoor/round'
+import { useShow } from './show'
+import { useNet } from '../chain/net'
 import { Wheel } from './Wheel'
 import { SeatGlyph } from './SeatGlyph'
 import { setVoice, useCaption } from '../audio/commentary'
 import { score } from '../audio/score'
 
-function useTicker(active: boolean) {
+export function useTicker(active: boolean) {
   const [, setN] = useState(0)
   useEffect(() => {
     if (!active) return
@@ -17,14 +19,53 @@ function useTicker(active: boolean) {
 
 function ChainTicker() {
   const chain = useRound((s) => s.chain)
-  if (!chain.length) return null
+  return <ChainList chain={chain} />
+}
+
+/** "Tap" on touch screens, "Click" with a mouse. */
+export const TAP = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'
+
+/** Seconds left, turning red for the last ten. */
+export function Timer({ left }: { left: number }) {
   return (
-    <aside className="chain">
+    <span className={`timer ${left <= 10 ? 'urgent' : ''}`}>
+      {left}
+      <small>s</small>
+    </span>
+  )
+}
+
+/**
+ * The chain ticker. On phones it folds into a one-line pill (the step in progress) and
+ * opens on tap; on larger screens it is always open.
+ */
+export function ChainList({ chain }: { chain: ChainStep[] }) {
+  const roomId = useNet((s) => (s.mode === 'online' ? s.roomId : null))
+  const [open, setOpen] = useState(false)
+  if (!chain.length) return null
+  const active = chain.findIndex((s) => s.state === 'active')
+  const current = active >= 0 ? active : chain.map((s) => s.state).lastIndexOf('done')
+  return (
+    <aside
+      className={`chain ${open ? 'open' : ''} ${chain[current]?.state ?? ''}`}
+      role="button"
+      aria-label="On-chain progress"
+      aria-expanded={open}
+      onClick={() => setOpen(!open)}
+    >
+      <svg className="chain-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+      </svg>
       <div className="chain-title">
-        Chain <span className="sim">simulated</span>
+        Chain{' '}
+        {roomId !== null ? (
+          <span className="sim live">Sepolia · room {String(roomId)}</span>
+        ) : (
+          <span className="sim">simulated</span>
+        )}
       </div>
       {chain.map((s, i) => (
-        <div key={i} className={`chain-step ${s.state}`}>
+        <div key={i} className={`chain-step ${s.state} ${i === current ? 'current' : ''}`}>
           <span className="dot" />
           <span className="label">{s.label}</span>
           {s.detail && <span className="detail">{s.detail}</span>}
@@ -54,7 +95,7 @@ function Roster() {
     return ['out', 'fell']
   }
   return (
-    <div className="roster">
+    <div className="roster many">
       {CAST.map((c) => {
         const [cls, label] = status(c.seat)
         return (
@@ -88,7 +129,7 @@ function LowerThird() {
   )
 }
 
-function CaptionBar() {
+export function CaptionBar() {
   const caption = useCaption((s) => s.caption)
   if (!caption) return null
   return (
@@ -99,7 +140,7 @@ function CaptionBar() {
   )
 }
 
-function SoundToggle() {
+export function SoundToggle() {
   const [muted, setMuted] = useState(score.isMuted)
   const voice = useCaption((s) => s.voice)
   useEffect(() => {
@@ -116,18 +157,32 @@ function SoundToggle() {
   }, [])
   return (
     <div className="toggles">
-      <button className="sound" title="Commentary voice (V). Captions stay on." onClick={() => setVoice(!voice)}>
-        {voice ? 'Voice on' : 'Voice off'}
+      <button
+        className={`sound ${voice ? '' : 'off'}`}
+        title="Commentary voice (V). Captions stay on."
+        aria-label={voice ? 'Turn the commentary voice off' : 'Turn the commentary voice on'}
+        onClick={() => setVoice(!voice)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 5h16v10H9l-5 4z" />
+          {!voice && <path d="M3 3l18 18" />}
+        </svg>
+        <span className="lbl">{voice ? 'Voice on' : 'Voice off'}</span>
       </button>
       <button
-        className="sound"
+        className={`sound ${muted ? 'off' : ''}`}
         title="All sound (M)"
+        aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
         onClick={() => {
           score.setMuted(!muted)
           setMuted(!muted)
         }}
       >
-        {muted ? 'Sound off' : 'Sound on'}
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9h4l5-4v14l-5-4H4z" />
+          {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />}
+        </svg>
+        <span className="lbl">{muted ? 'Sound off' : 'Sound on'}</span>
       </button>
     </div>
   )
@@ -203,16 +258,23 @@ export function Hud() {
                         : `${st.round >= ESCALATE_ROUND ? 'Trapdoors now come in twice as fast.' : 'Fresh trapdoors went in this round, even under tiles that held.'} ${TILE_COUNT - st.holes.size} tiles still in play.`}
                     </>
                   )}
-                  <span className="timer">{left}s</span>
+                  <Timer left={left} />
                 </div>
-                <button className="cta" disabled={st.myPick === null || !st.botsDone} onClick={st.lockIn}>
-                  {!st.botsDone ? 'Bots picking…' : st.myPick === null ? 'Click a tile' : 'Lock in'}
-                </button>
+                {st.online ? (
+                  <button className="cta" disabled={st.myPick === null || st.sending || st.picks[ME] >= 0} onClick={st.lockIn}>
+                    {st.picks[ME] >= 0 ? 'Locked in on-chain' : st.sending ? 'Sending to Sepolia…' : st.myPick === null ? `${TAP} a tile` : 'Lock in'}
+                  </button>
+                ) : (
+                  <button className="cta" disabled={st.myPick === null || !st.botsDone} onClick={st.lockIn}>
+                    {!st.botsDone ? 'Bots picking…' : st.myPick === null ? `${TAP} a tile` : 'Lock in'}
+                  </button>
+                )}
+                {st.netError && <div className="net-error">{st.netError}</div>}
               </>
             ) : (
               <div className="prompt">
                 <b>You're out of Game 1.</b> Watching round {st.round}: the others are picking.
-                <span className="timer">{left}s</span>
+                <Timer left={left} />
               </div>
             ))}
           {(st.phase === 'stepping' || st.phase === 'blackout') && (
@@ -232,9 +294,14 @@ export function Hud() {
                       : 'You go through to Game 2'
                     : 'Your tournament ends here'}
                 </div>
-                <button className="cta" onClick={st.replay}>
-                  Play Game 1 again
+                <button className="cta" onClick={() => useShow.getState().goGame2(st.advancing!)}>
+                  {st.advancing.includes(ME) ? 'On to Game 2' : 'Watch Game 2'}
                 </button>
+                {!st.online && (
+                  <button className="cta ghost" onClick={st.replay}>
+                    Play Game 1 again
+                  </button>
+                )}
               </>
             ) : (
               <>
