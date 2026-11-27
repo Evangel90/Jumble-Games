@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { SeatGlyph } from '../stage/SeatGlyph'
 import { CAST } from '../stage/trapdoor/round'
-import { FUND_ETH, LOW_ETH, ethText, useSession } from '../chain/session'
+import { FUND_ETH, LOW_ETH, ethText, recoveryLink, useSession } from '../chain/session'
+import { useTabLock } from '../chain/tabLock'
 import { savedRoom, useNet } from '../chain/net'
 import { warmUp } from '../chain/zama'
 import { score } from '../audio/score'
@@ -35,7 +36,7 @@ type Panel = 'title' | 'select' | 'online'
  * simulated chain; online play is a Tournament room on Sepolia.
  */
 export function Lobby({ onPractice }: { onPractice: (seat: number) => void }) {
-  const [panel, setPanelState] = useState<Panel>(() => (savedRoom() !== null ? 'online' : 'title'))
+  const [panel, setPanelState] = useState<Panel>(() => (savedRoom() !== null || useSession.getState().recovered ? 'online' : 'title'))
   // Menus are pages in the browser's history: Back (or a swipe back on a phone) goes up a level.
   const setPanel = (p: Panel) => {
     if (p === panel) return
@@ -257,11 +258,12 @@ function Online({ onBack }: { onBack: () => void }) {
     if (s.status === 'ready') void warmUp()
   }, [s.status])
 
-  // A room link: take the seat (or re-attach) once there's a session.
+  // A room link (or a refresh mid-show): take the seat, or re-attach, once this tab holds the key.
+  const lock = useTabLock((l) => l.state)
   useEffect(() => {
-    if (s.status === 'ready' && wanted !== null && net.roomId === null && !net.busy && !net.error) void net.joinRoom(wanted)
+    if (s.status === 'ready' && lock === 'held' && wanted !== null && net.roomId === null && !net.busy && !net.error) void net.joinRoom(wanted)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.status])
+  }, [s.status, lock])
 
   // The set follows the room: your pedestal in focus, taken seats lit.
   useEffect(() => {
@@ -335,6 +337,8 @@ function Online({ onBack }: { onBack: () => void }) {
         </div>
       )}
 
+      {s.guest && <GuestRecovery recovered={s.recovered} />}
+
       {net.roomId === null ? (
         <>
           <h3>Pick a room</h3>
@@ -372,6 +376,34 @@ function Online({ onBack }: { onBack: () => void }) {
       {net.busy && <div className="lobby-busy">{net.busy}</div>}
       {net.error && <div className="lobby-error">{net.error}</div>}
     </div>
+  )
+}
+
+/** Guests have no wallet to recover their key from: give them a link that does. */
+function GuestRecovery({ recovered }: { recovered: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const link = recoveryLink()
+  if (!link) return null
+  return (
+    <details className="lobby-more recovery" open={recovered}>
+      <summary>{recovered ? 'Guest key restored from your recovery link ✓' : 'Save a recovery link for this guest key'}</summary>
+      <p className="fine">
+        Open it in any browser to get this exact game key (and your seat) back, e.g. after clearing your browser or on another
+        device. <b>Anyone with the link controls this key and its ETH</b>, so keep it private.
+      </p>
+      <div className="lobby-row">
+        <button
+          className="chip-btn"
+          onClick={() => {
+            void navigator.clipboard.writeText(link)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1600)
+          }}
+        >
+          {copied ? 'Copied' : 'Copy recovery link'}
+        </button>
+      </div>
+    </details>
   )
 }
 

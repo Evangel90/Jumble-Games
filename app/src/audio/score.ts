@@ -65,8 +65,14 @@ class Score {
   private hands!: Tone.NoiseSynth
   private handsGain!: Tone.Gain
 
-  async start() {
-    if (this.started) return
+  private starting: Promise<void> | null = null
+  /** Safe to call from several places at once: the audio graph is built exactly once. */
+  start() {
+    this.starting ??= this.build()
+    return this.starting
+  }
+
+  private async build() {
     await Tone.start()
     this.started = true
 

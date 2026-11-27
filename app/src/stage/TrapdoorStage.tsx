@@ -10,7 +10,6 @@ import { FxDriver, fx } from './fx'
 import { Hud } from './Hud'
 import { OnAir } from './OnAir'
 import { ShowRunner } from '../audio/ShowRunner'
-import { score } from '../audio/score'
 import { useShow } from './show'
 import { Contestants, Host, seatPositions } from './trapdoor/Cast'
 import { HostPodium, TrapdoorFloor } from './trapdoor/Floor'
@@ -128,7 +127,7 @@ function Ready() {
     // unless they came from the menus with audio already running.
     const id = requestAnimationFrame(() => {
       setLoaded()
-      if (useShow.getState().carriedOver && score.started) useRound.getState().ready()
+      if (useShow.getState().carriedOver) useRound.getState().ready()
     })
     return () => cancelAnimationFrame(id)
   }, [setLoaded])

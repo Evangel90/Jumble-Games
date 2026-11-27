@@ -716,7 +716,7 @@
     overflow-y: auto;
   }
   .who-stats,
-  .fine {
+  .select .fine {
     display: none;
   }
 }
@@ -746,4 +746,19 @@
 }
 .menu-btn.danger .menu-label {
   color: #ff8b99;
+}
+.tab-gate {
+  z-index: 80;
+  background: rgba(2, 3, 6, 0.82);
+}
+.gate-title {
+  margin: 0;
+  font: 400 30px/1.1 'Anton', sans-serif;
+  color: #fff;
+}
+.recovery summary {
+  color: #ffd34d;
+}
+.recovery .fine {
+  margin-bottom: 8px;
 }

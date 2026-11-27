@@ -121,3 +121,30 @@
     animation: none;
   }
 }
+
+/* ---- sound unlock ---------------------------------------------------------------- */
+.sound-unlock {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(8, 10, 16, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font: 700 14px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+  animation: sound-pulse 2s ease-in-out infinite;
+}
+@keyframes sound-pulse {
+  50% {
+    opacity: 0.6;
+  }
+}

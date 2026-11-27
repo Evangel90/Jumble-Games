@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { useShow, type GameNo } from '../stage/show'
 import { setMe } from '../stage/trapdoor/round'
 import { useNet } from './net'
-import { score } from '../audio/score'
 import { startFloorDriver, stopFloorDriver } from './drivers/floor'
 import { startPathDriver, stopPathDriver } from './drivers/path'
 import { startDuelDriver, stopDuelDriver } from './drivers/duel'
@@ -20,8 +19,8 @@ export function attachShow() {
     game,
     runners: game === 2 ? alive : [],
     finalists: game === 3 ? [...alive].sort((a, b) => Number(b === seat) - Number(a === seat)) : [],
-    // Audio already running from the lobby: no "Enter" click needed.
-    carriedOver: score.started,
+    // Straight into the show, also after a refresh: sound starts on the first tap (SoundUnlock).
+    carriedOver: true,
   })
 }
 

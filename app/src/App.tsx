@@ -12,6 +12,8 @@ import { applySeat } from './front/profile'
 import { score } from './audio/score'
 import { GameIdent } from './stage/GameIdent'
 import { GameMenu } from './stage/GameMenu'
+import { TabGate } from './front/TabGate'
+import { SoundUnlock } from './stage/SoundUnlock'
 
 /**
  * Views:
@@ -30,6 +32,7 @@ export default function App() {
   const [screen, setScreen] = useState<'title' | 'practice' | 'online'>(direct ? 'practice' : 'title')
   const live = useNet((s) => s.mode === 'online' && !!s.room && s.room.stage >= 1 && s.room.stage <= 3)
   const game = useShow((s) => s.game)
+  const carried = useShow((s) => s.carriedOver)
   // The host started (or we re-attached to a running room): put its current game on screen.
   useEffect(() => {
     if (screen === 'title' && live) {
@@ -42,7 +45,9 @@ export default function App() {
   if (view === 'robot') return <JumblerPreview />
   if (screen === 'title')
     return (
-      <Lobby
+      <>
+        <TabGate />
+        <Lobby
         onPractice={(seat) => {
           applySeat(seat)
           // Audio already started on the menus: go straight into the show, no "Enter" click.
@@ -50,6 +55,7 @@ export default function App() {
           setScreen('practice')
         }}
       />
+      </>
     )
   const stage = game === 3 ? <DuelStage key="g3" /> : game === 2 ? <PathStage key="g2" /> : <TrapdoorStage key="g1" />
   return (
@@ -58,6 +64,8 @@ export default function App() {
       {stage}
       <GameIdent game={game} skipFirst={direct} />
       <GameMenu />
+      {carried && <SoundUnlock />}
+      <TabGate />
     </>
   )
 }

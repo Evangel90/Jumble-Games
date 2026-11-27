@@ -6,6 +6,7 @@ import { RoomPoller, type RoomEvent } from './logs'
 import { burnerAccount, useSession } from './session'
 import { send, sendIdempotent, TxError } from './tx'
 import { decryptPublic } from './zama'
+import { acquire, whenTaken } from './tabLock'
 
 /**
  * Online play: one Tournament room on Sepolia. This store knows the room (seats, stage, who's
@@ -47,6 +48,8 @@ interface NetState {
   /** Re-attach to a room you're already seated in (reload, another device). */
   attach: (id: bigint) => Promise<void>
   leave: () => void
+  /** Stop polling and chores but remember the room (another tab took over this key). */
+  suspend: () => void
   refreshRoom: () => Promise<void>
 }
 
@@ -190,6 +193,11 @@ export const useNet = create<NetState>((set, get) => {
       }
       set({ mode: 'practice', roomId: null, seat: -1, room: null })
     },
+    suspend() {
+      poller?.stop()
+      poller = null
+      clearInterval(chores)
+    },
     async refreshRoom() {
       const id = get().roomId
       if (id === null) return
@@ -289,6 +297,16 @@ const revealSeen = new Map<string, number>()
 export const lowFunds = () => {
   const s = useSession.getState()
   return s.status === 'ready' && s.balance < 800_000_000_000_000n
+}
+
+// One tab per game key: take the lock when a key is ready; stop everything if another tab takes it.
+whenTaken(() => useNet.getState().suspend())
+useSession.subscribe((s, prev) => {
+  if (s.status === 'ready' && s.burner && (prev.status !== 'ready' || prev.burner !== s.burner)) void acquire(s.burner)
+})
+{
+  const s = useSession.getState()
+  if (s.status === 'ready' && s.burner) void acquire(s.burner)
 }
 
 if (import.meta.env.DEV) (window as unknown as { __net: typeof useNet }).__net = useNet
