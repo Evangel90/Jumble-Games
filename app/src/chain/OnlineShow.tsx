@@ -1,0 +1,36 @@
+import { useEffect } from 'react'
+import { useShow, type GameNo } from '../stage/show'
+import { setMe } from '../stage/trapdoor/round'
+import { useNet } from './net'
+import { score } from '../audio/score'
+import { startFloorDriver, stopFloorDriver } from './drivers/floor'
+import { startPathDriver, stopPathDriver } from './drivers/path'
+import { startDuelDriver, stopDuelDriver } from './drivers/duel'
+
+const seatsOf = (mask: number) => Array.from({ length: 8 }, (_, s) => s).filter((s) => mask & (1 << s))
+
+/** Online: put the room's current game on screen (first attach), then keep the right chain driver running. */
+export function attachShow() {
+  const { room, seat } = useNet.getState()
+  if (!room) return
+  setMe(seat < 0 ? 0 : seat)
+  const alive = seatsOf(room.alive)
+  const game = Math.min(3, Math.max(1, room.stage)) as GameNo
+  useShow.setState({
+    game,
+    runners: game === 2 ? alive : [],
+    finalists: game === 3 ? [...alive].sort((a, b) => Number(b === seat) - Number(a === seat)) : [],
+    // Audio already running from the lobby: no "Enter" click needed.
+    carriedOver: score.started,
+  })
+}
+
+export function ChainDriver() {
+  const game = useShow((s) => s.game)
+  useEffect(() => {
+    const [start, stop] = game === 1 ? [startFloorDriver, stopFloorDriver] : game === 2 ? [startPathDriver, stopPathDriver] : [startDuelDriver, stopDuelDriver]
+    start().catch((e) => useNet.setState({ error: `Couldn't load the game from Sepolia: ${(e as Error).message}` }))
+    return stop
+  }, [game])
+  return null
+}

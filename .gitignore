@@ -13,3 +13,4 @@ assets-src/animations/
 
 # Voice audition clips (local tool output: tools/audio/audition.py)
 app/public/audio/audition/
+app/public/encrypt.worker.js

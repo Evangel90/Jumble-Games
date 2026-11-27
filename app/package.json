@@ -7,17 +7,21 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "postinstall": "cp node_modules/@zama-fhe/sdk/dist/esm/encrypt.worker.js public/encrypt.worker.js"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",
+    "@tanstack/query-core": "^5.108.4",
+    "@zama-fhe/sdk": "^3.8.0",
     "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
     "tone": "^15.1.22",
+    "viem": "^2.58.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

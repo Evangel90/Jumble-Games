@@ -1,0 +1,294 @@
+import { create } from 'zustand'
+import { decodeEventLog, type Abi, type Address, type Hex } from 'viem'
+import { ADDR, DEPLOY_BLOCK, chainNow, publicClient } from './config'
+import { hiddenPathAbi, marblesDuelAbi, trapdoorFloorAbi, tournamentAbi } from './abi'
+import { RoomPoller, type RoomEvent } from './logs'
+import { burnerAccount, useSession } from './session'
+import { send, sendIdempotent, TxError } from './tx'
+import { decryptPublic } from './zama'
+
+/**
+ * Online play: one Tournament room on Sepolia. This store knows the room (seats, stage, who's
+ * alive) and runs the two chores any browser in the room may do:
+ *  - the reveal worker: when a game queues a reveal, fetch the KMS-signed decryption from the
+ *    relayer and send finalize (staggered by seat, so usually only one browser pays);
+ *  - the deadline keeper: after a deadline, call advance() so an absent player never freezes it.
+ * Game drivers subscribe to `onEvents` for their contract's events.
+ */
+export type NetMode = 'practice' | 'online'
+export const STAGE_LOBBY = 0
+export const STAGE_FINISHED = 4
+
+export interface RoomInfo {
+  host: Address
+  stage: number
+  stageStarted: boolean
+  alive: number
+  botMask: number
+  deadline: number
+  players: Address[]
+}
+
+interface NetState {
+  mode: NetMode
+  roomId: bigint | null
+  /** Your seat in the room (−1 if not seated). */
+  seat: number
+  room: RoomInfo | null
+  practice: boolean
+  busy: string | null
+  error: string | null
+  /** Seats whose players are humans (not bots). */
+  humans: () => number[]
+  createRoom: () => Promise<void>
+  createPractice: (stage: 1 | 2 | 3) => Promise<void>
+  joinRoom: (id: bigint) => Promise<void>
+  startRoom: () => Promise<void>
+  /** Re-attach to a room you're already seated in (reload, another device). */
+  attach: (id: bigint) => Promise<void>
+  leave: () => void
+  refreshRoom: () => Promise<void>
+}
+
+const listeners = new Set<(groups: RoomEvent[][]) => void>()
+/** Game drivers: receive every new event batch for the room. */
+export function onEvents(fn: (groups: RoomEvent[][]) => void) {
+  listeners.add(fn)
+  return () => void listeners.delete(fn)
+}
+
+let poller: RoomPoller | null = null
+let chores = 0
+
+const ROOM_KEY = 'jumble.room'
+
+async function readRoom(id: bigint): Promise<RoomInfo> {
+  const r = (await publicClient.readContract({ address: ADDR.tournament, abi: tournamentAbi as Abi, functionName: 'getRoom', args: [id] })) as readonly [
+    Address,
+    number,
+    boolean,
+    number,
+    number,
+    bigint,
+    readonly Address[],
+  ]
+  return { host: r[0], stage: Number(r[1]), stageStarted: r[2], alive: Number(r[3]), botMask: Number(r[4]), deadline: Number(r[5]), players: [...r[6]] }
+}
+
+async function seatOf(id: bigint, who: Address) {
+  const r = (await publicClient.readContract({ address: ADDR.tournament, abi: tournamentAbi as Abi, functionName: 'seatOf', args: [id, who] })) as readonly [boolean, number]
+  return r[0] ? Number(r[1]) : -1
+}
+
+function roomFromReceipt(logs: readonly { data: Hex; topics: readonly Hex[]; address: Address }[]): bigint {
+  for (const l of logs) {
+    if (l.address.toLowerCase() !== ADDR.tournament.toLowerCase()) continue
+    try {
+      const d = decodeEventLog({ abi: tournamentAbi as Abi, data: l.data, topics: l.topics as [Hex, ...Hex[]] })
+      if (d.eventName === 'RoomCreated') return (d.args as unknown as { roomId: bigint }).roomId
+    } catch {
+      /* other event */
+    }
+  }
+  throw new Error('Room id not found in the receipt')
+}
+
+/** Where to start reading a room's events: the block it was created in. */
+async function roomStartBlock(id: bigint) {
+  try {
+    const logs = await publicClient.getContractEvents({
+      address: ADDR.tournament,
+      abi: tournamentAbi as Abi,
+      eventName: 'RoomCreated',
+      args: { roomId: id },
+      fromBlock: DEPLOY_BLOCK,
+    })
+    if (logs[0]?.blockNumber) return logs[0].blockNumber
+  } catch {
+    /* fall through */
+  }
+  return (await publicClient.getBlockNumber()) - 50n
+}
+
+export const useNet = create<NetState>((set, get) => {
+  const wrap = async (label: string, fn: () => Promise<void>) => {
+    set({ busy: label, error: null })
+    try {
+      await fn()
+    } catch (e) {
+      set({ error: e instanceof TxError ? e.message : (e as Error).message })
+    } finally {
+      set({ busy: null })
+    }
+  }
+
+  async function begin(id: bigint, practice: boolean) {
+    const me = burnerAccount().address
+    const seat = await seatOf(id, me)
+    const room = await readRoom(id)
+    set({ roomId: id, seat, room, practice, mode: 'online' })
+    try {
+      localStorage.setItem(ROOM_KEY, id.toString())
+    } catch {
+      /* ignore */
+    }
+    const url = new URL(window.location.href)
+    url.searchParams.set('room', id.toString())
+    window.history.replaceState(null, '', url)
+    poller?.stop()
+    poller = new RoomPoller(id, await roomStartBlock(id), (groups) => {
+      // Tournament events change the room; refresh it before the games see the batch.
+      if (groups.some((g) => g.some((e) => e.source === 'tournament'))) void get().refreshRoom()
+      listeners.forEach((fn) => fn(groups))
+    }).start()
+    startChores()
+  }
+
+  return {
+    mode: 'practice',
+    roomId: null,
+    seat: -1,
+    room: null,
+    practice: false,
+    busy: null,
+    error: null,
+    humans() {
+      const r = get().room
+      if (!r) return []
+      return r.players.map((p, i) => (p !== '0x0000000000000000000000000000000000000000' && !(r.botMask & (1 << i)) ? i : -1)).filter((i) => i >= 0)
+    },
+    createRoom: () =>
+      wrap('Creating the room…', async () => {
+        const rc = await send({ address: ADDR.tournament, abi: tournamentAbi, functionName: 'createRoom' })
+        await begin(roomFromReceipt(rc.logs), false)
+      }),
+    createPractice: (stage) =>
+      wrap('Setting up your practice room on Sepolia…', async () => {
+        const rc = await send({ address: ADDR.tournament, abi: tournamentAbi, functionName: 'createPracticeRoom', args: [stage] })
+        await begin(roomFromReceipt(rc.logs), true)
+      }),
+    joinRoom: (id) =>
+      wrap('Taking a seat…', async () => {
+        const me = burnerAccount().address
+        if ((await seatOf(id, me)) < 0) await send({ address: ADDR.tournament, abi: tournamentAbi, functionName: 'joinRoom', args: [id] })
+        await begin(id, false)
+      }),
+    startRoom: () =>
+      wrap('Starting the show…', async () => {
+        await send({ address: ADDR.tournament, abi: tournamentAbi, functionName: 'startRoom', args: [get().roomId] })
+        await get().refreshRoom()
+      }),
+    attach: (id) => wrap('Reconnecting…', () => begin(id, false)),
+    leave() {
+      poller?.stop()
+      poller = null
+      clearInterval(chores)
+      try {
+        localStorage.removeItem(ROOM_KEY)
+      } catch {
+        /* ignore */
+      }
+      set({ mode: 'practice', roomId: null, seat: -1, room: null })
+    },
+    async refreshRoom() {
+      const id = get().roomId
+      if (id === null) return
+      try {
+        set({ room: await readRoom(id) })
+      } catch {
+        /* keep */
+      }
+    },
+  }
+})
+
+export function savedRoom(): bigint | null {
+  const q = new URLSearchParams(window.location.search).get('room')
+  try {
+    const v = q ?? localStorage.getItem(ROOM_KEY)
+    return v ? BigInt(v) : null
+  } catch {
+    return null
+  }
+}
+
+// ---- chores: reveal worker + deadline keeper ------------------------------------------------
+const GAMES: { stage: number; address: Address; abi: Abi; phaseIndex: number; picking: number }[] = [
+  { stage: 1, address: ADDR.floor, abi: trapdoorFloorAbi as Abi, phaseIndex: 0, picking: 1 },
+  { stage: 2, address: ADDR.path, abi: hiddenPathAbi as Abi, phaseIndex: 0, picking: 1 },
+  { stage: 3, address: ADDR.duel, abi: marblesDuelAbi as Abi, phaseIndex: 0, picking: 2 },
+]
+const BENIGN = ['AlreadyFinalized', 'UnknownNonce', 'NothingPending', 'DeadlineNotPassed', 'NotPicking', 'NotPlaying', 'PickingClosed', 'PlayingClosed']
+
+let working = false
+const doneNonces = new Set<string>()
+
+/** My place in line among the room's humans (0 = first to act). */
+function rank() {
+  const st = useNet.getState()
+  const hs = st.humans()
+  const i = hs.indexOf(st.seat)
+  return i < 0 ? hs.length : i
+}
+
+function startChores() {
+  clearInterval(chores)
+  chores = window.setInterval(() => void chore(), 3000)
+}
+
+async function chore() {
+  const st = useNet.getState()
+  if (working || st.roomId === null || !st.room) return
+  const id = st.roomId
+  const game = GAMES.find((g) => g.stage === st.room!.stage)
+  if (!game) return
+  working = true
+  try {
+    // 1. A reveal waiting for finalize?
+    const [nonce, open, handles] = (await publicClient.readContract({
+      address: game.address,
+      abi: game.abi,
+      functionName: 'pendingReveal',
+      args: [id],
+    })) as readonly [bigint, boolean, readonly Hex[]]
+    const key = `${game.stage}:${nonce}`
+    if (open && !doneNonces.has(key)) {
+      const since = revealSeen.get(key) ?? (revealSeen.set(key, chainNow()), chainNow())
+      // First human in line goes at once; the others step in if it's still open later.
+      if (chainNow() - since >= rank() * 20) {
+        const r = await decryptPublic([...handles])
+        const still = (await publicClient.readContract({ address: game.address, abi: game.abi, functionName: 'pendingReveal', args: [id] })) as readonly [bigint, boolean]
+        if (still[1] && still[0] === nonce) {
+          await sendIdempotent(
+            { address: game.address, abi: game.abi, functionName: 'finalize', args: [id, nonce, r.abiEncodedClearValues, r.decryptionProof] },
+            BENIGN,
+          )
+        }
+        doneNonces.add(key)
+      }
+      return
+    }
+    // 2. A deadline passed with the round still open?
+    const room = st.room
+    if (room.deadline > 0 && chainNow() > room.deadline + 4 + rank() * 20) {
+      const g = (await publicClient.readContract({ address: game.address, abi: game.abi, functionName: 'getGame', args: [id] })) as readonly unknown[]
+      if (Number(g[game.phaseIndex]) === game.picking) {
+        await sendIdempotent({ address: game.address, abi: game.abi, functionName: 'advance', args: [id] }, BENIGN)
+        await useNet.getState().refreshRoom()
+      }
+    }
+  } catch (e) {
+    console.warn('chore failed', e)
+  } finally {
+    working = false
+  }
+}
+const revealSeen = new Map<string, number>()
+
+/** Low balance warning helper for the HUD. */
+export const lowFunds = () => {
+  const s = useSession.getState()
+  return s.status === 'ready' && s.balance < 800_000_000_000_000n
+}
+
+if (import.meta.env.DEV) (window as unknown as { __net: typeof useNet }).__net = useNet

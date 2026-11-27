@@ -1,0 +1,43 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "deployer": "0xFf7dC74Dbbb770Dc55186f4803c57989CF2484c8",
+  "deployedAt": "2026-11-26T23:33:14.328Z",
+  "gitCommit": "26529f5",
+  "roundSeconds": {
+    "TrapdoorFloor": 75,
+    "HiddenPath": 75,
+    "MarblesDuel": 60
+  },
+  "contracts": {
+    "Tournament": {
+      "address": "0xa2eC9662261AE40572Db2D59053d3d4B5863BB24",
+      "block": 12219680,
+      "tx": "0x0cd481748cc3ab0fe7edd7c148c46e756fbe1e599398bcaf173a6a01c17dfe1c",
+      "gasUsed": "7504369"
+    },
+    "TrapdoorFloor": {
+      "address": "0x9b7D5f97a774c0644959061faa7CDaAb526C9Ef2",
+      "block": 12219681,
+      "tx": "0x23258765f1543693a89bffa705b314b48ed0e126509e800b7f1a426ced531649",
+      "gasUsed": "17406089"
+    },
+    "HiddenPath": {
+      "address": "0x1EB4E54cc4aFb80aF7DAf90Ca2809d105934AEF8",
+      "block": 12219682,
+      "tx": "0x0df676b1c0a7f7d495265078ec120753ad022b2800651ac521662e363a9083f9",
+      "gasUsed": "21339519"
+    },
+    "MarblesDuel": {
+      "address": "0x00DD1Cfb98aE392351a54a5bea0cD6ee1Eb02F95",
+      "block": 12219683,
+      "tx": "0xca9f61c3234695e3182fb8e115cd3326503b09d01cd23736faaa5290733e2bc5",
+      "gasUsed": "19387438"
+    }
+  },
+  "modules": {
+    "1": "0x9b7D5f97a774c0644959061faa7CDaAb526C9Ef2",
+    "2": "0x1EB4E54cc4aFb80aF7DAf90Ca2809d105934AEF8",
+    "3": "0x00DD1Cfb98aE392351a54a5bea0cD6ee1Eb02F95"
+  }
+}
