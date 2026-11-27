@@ -1,8 +1,8 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, SpotLight } from '@react-three/drei'
-import { Bloom, EffectComposer, Noise, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
+import { BroadcastPost } from '../stage/BroadcastPost'
 import { create } from 'zustand'
 import { useCharacter } from '../scene/characters/useCharacter'
 import { preloadCharacters } from '../scene/characters/useCharacter'
@@ -330,11 +330,7 @@ export function FrontScene({ onReady }: { onReady?: () => void }) {
           <HostFigure />
           <Mounted onReady={onReady} />
         </Suspense>
-        <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur intensity={0.8} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
-          <Noise opacity={0.03} />
-          <Vignette offset={0.25} darkness={0.8} />
-        </EffectComposer>
+        <BroadcastPost vignette={0.8} />
       </Canvas>
     </div>
   )

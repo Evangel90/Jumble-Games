@@ -1,8 +1,8 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
-import { Bloom, EffectComposer, Noise, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
+import { BroadcastPost } from '../BroadcastPost'
 import { preloadCharacters } from '../../scene/characters/useCharacter'
 import { drawGlyph } from '../../scene/jumbler/seats'
 import { LENS, dolly, useBroadcastCamera } from '../broadcast'
@@ -331,11 +331,7 @@ export function PathStage() {
           <Host position={HOST_AT} yaw={HOST_YAW} phaseSource="path" />
           <Ready />
         </Suspense>
-        <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur intensity={0.9} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
-          <Noise opacity={0.035} />
-          <Vignette offset={0.2} darkness={0.85} />
-        </EffectComposer>
+        <BroadcastPost />
       </Canvas>
       <PathHud />
       <OnAir />

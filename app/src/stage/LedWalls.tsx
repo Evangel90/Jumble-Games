@@ -198,7 +198,8 @@ function Screen({
       </mesh>
       <mesh>
         <planeGeometry args={size} />
-        <meshBasicMaterial ref={mat} map={canvasTex} toneMapped={false} />
+        {/* Brighter than paper white: the screens are light sources (HDR), so their text blooms. */}
+        <meshBasicMaterial ref={mat} map={canvasTex} color={[1.35, 1.35, 1.35]} toneMapped={false} />
       </mesh>
     </group>
   )
