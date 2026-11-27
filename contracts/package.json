@@ -82,10 +82,13 @@
     "typechain": "cross-env TS_NODE_TRANSPILE_ONLY=true hardhat typechain",
     "chain": "hardhat node --network hardhat --no-deploy",
     "deploy:localhost": "hardhat deploy --network localhost",
-    "deploy:sepolia": "hardhat deploy --network sepolia",
+    "deploy:sepolia": "hardhat run scripts/deploy-sepolia.ts --network sepolia",
     "verify:sepolia": "hardhat verify --network sepolia",
     "spike:sepolia": "hardhat run scripts/spike-sepolia.ts --network sepolia",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "deploy:hardhat-deploy:sepolia": "hardhat deploy --network sepolia",
+    "export:abi": "ts-node --transpile-only scripts/export-abi.ts",
+    "smoke:sepolia": "hardhat run scripts/smoke-sepolia.ts --network sepolia"
   },
   "overrides": {
     "ws@>=7.0.0 <7.5.10": ">=7.5.10",

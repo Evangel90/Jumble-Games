@@ -107,11 +107,25 @@ HCU cost per operation (scalar operand / encrypted operand):
 | `stressWide(100)`: 8 parallel lanes | 102 | 1,614,390 | 7.58M | 0.98M |
 
 What this means for the game contracts:
-- **The binding limit is sequential depth.** A single chain of dependent operations can be about **67 ops long at most** (5M depth). Every resolve must compute per seat, in parallel lanes, and must not build long running chains. In Game 1, the `seen`/`dup` collision accumulator is sequential across seats. Keep it to 8 steps, or replace it with pairwise `eq`.
+- **The binding limit is sequential depth.** A single chain of dependent operations can be about **67 ops long at most** (5M depth). Every resolve must compute per seat, in parallel lanes, and must not build long running chains. (The old Game 1 collision accumulator is gone: picks are public since D34, see "Game 1 measurements" below.)
 - An intermediate op costs only about **12k gas**. Persisting a handle (`allowThis` + `makePubliclyDecryptable` + storage) costs about **100k+ gas**. The earlier figure of about 150k per op from Sepolia samples was mostly these persistence costs. Minimise the number of stored and revealed handles.
 - These are mock figures. **Real Sepolia gas is still to be measured** with `contracts/scripts/spike-sepolia.ts`.
 
 To measure HCU in mock mode, call `fhevm.computeTransactionHCU(receipt)`. It returns `{ globalHCU, maxHCUDepth, HCUDepthByHandle }`. This helper is in the plugin source, not the docs.
+
+### Game 1 measurements (mock mode, 2026-11-26)
+
+From `contracts/test/TrapdoorFloor.ts` (worst case seen per tx over several full games). **Mock-mode gas**: the spike ran about 2.4–2.7× higher on real Sepolia, so expect roughly 0.4–1.2M gas per tx there.
+
+| Tx | FHE ops | Gas (mock) | HCU | Depth |
+|---|---|---|---|---|
+| `createPracticeRoom(1)` (includes round-1 open) | 5 | 438,144 | 136k | 88k |
+| `pick()`, last human (resolve + queue reveal) | 2 | 295,387 | 56k | 32k |
+| `advance()` after deadline (auto-pick + resolve) | 2 | 298,937 | 56k | 32k |
+| `finalize()` → opens round 2 | 6 | 323,361 | 168k | 120k |
+| `finalize()` → opens round 3+ | 4 | 296,960 | 112k | 88k |
+| `finalize()` → opens + resolves a bots-only round | 6 | 433,354 | 168k | 120k |
+| `finalize()` → game ends (report 4 to Tournament) | 0 | 139,934 | – | – |
 
 ## Frontend (`@zama-fhe/sdk` 3.8.0)
 
@@ -164,3 +178,114 @@ Run with `npm run spike:sepolia` in `contracts/`. Contract: `RevealSpike` at `0x
   - At current prices the whole run cost a negligible amount of ETH.
 
 **Design consequence:** one chain step of a round (moves in, resolve, decrypt, finalize) takes about 35–45s of wall time. That is the length of the "tension" animation per reveal.
+
+### Game 2 and Game 3 measurements (mock mode, 2026-11-26)
+
+From `contracts/test/HiddenPath.ts` and `contracts/test/MarblesDuel.ts` (worst case seen per tx). Mock-mode gas only; nothing here has run on Sepolia yet.
+
+| Tx | FHE ops | Gas (mock) | HCU | Depth |
+|---|---|---|---|---|
+| `createPracticeRoom(2)`: path (26) + 3 bot memories | 29 | 832,009 | 3.70M | 1.84M |
+| Game 2 `step()`, last human → resolve (1 human, 3 bots) | 37 | 815,006 | 2.95M | 0.91M |
+| Game 2 `advance()` after deadline (random column + resolve) | 38 | 713,525 | 2.97M | 0.91M |
+| Game 2 `scan()` | 2 | 233,870 | 149k | 149k |
+| Game 2 `finalize()` → opens + resolves a bots-only round (4 bots) | 42 | 807,636 | 3.67M | 0.94M |
+| Game 2 `finalize()` → game ends, path made public, Game 3 starts | 4 | 641,269 | 42k | 23k |
+| **Game 1 final `finalize()` → Game 2 start + bots-only round 1** (all humans out) | 72 | 1,509,002 | 7.36M | 1.84M |
+| Game 3 stage start (`createPracticeRoom(3)`): pouches, tie coin, coin queued | 4 | 504,419 | 42k | 23k |
+| Game 3 resolve (`hide`/`guess`/`advance`/bot-vs-bot `finalize`) | 14–15 | 719,793 | 1.06M | 0.84M |
+| Game 3 `finalize()` → champion → `TournamentFinished` | 0 | 129,222 | – | – |
+
+- The path chain (`rem` + `add`/`max`/`min`/`sub` per row, 5 rows) is the deepest thing so far at 1.84M HCU depth, well under 5M.
+- Mock debug decryption (bypasses the ACL) is `fhevm.debugger.decryptEuint(FhevmType.euint8, handle)`, not `fhevm.decryptEuint`.
+
+## Tournament on Sepolia (2026-11-26)
+
+Deployed with `npm run deploy:sepolia` (`contracts/scripts/deploy-sepolia.ts`) and exercised with `npm run smoke:sepolia` (`contracts/scripts/smoke-sepolia.ts`), both in `contracts/`. The record is `contracts/deployments/sepolia.json`. `npm run export:abi` copies it to `app/src/chain/deployments.json` and regenerates `app/src/chain/abi.ts` (`tournamentAbi`, `trapdoorFloorAbi`, `hiddenPathAbi`, `marblesDuelAbi`, all `as const`; the game ABIs include the inherited RevealQueue items).
+
+| Contract | Address | Deploy block | Round seconds |
+|---|---|---|---|
+| Tournament | `0xf1B038f38930596644a165d7ed5Fb81EddC09d6f` | 12219371 | – |
+| TrapdoorFloor (stage 1) | `0x9c027B5C63269e7f90dFd28f6115A707aDecBbAb` | 12219372 | 75 |
+| HiddenPath (stage 2) | `0x182D91bD7DE4b6E28E80E4c5e9b1a4E07A08E013` | 12219373 | 75 |
+| MarblesDuel (stage 3) | `0x135148f5Da934Ac14d3262935eaEDE2AA3198Eb2` | 12219374 | 60 |
+
+The deployer `0xFf7dC74Dbbb770Dc55186f4803c57989CF2484c8` is the Tournament admin. `setModule(1/2/3)` was called and checked.
+
+### What ran on Sepolia
+
+- **Game 1, a full practice game (room 1).** Round 1: nobody fell. Round 2: seats 1 and 7 fell. Round 3: seats 2, 3, 5 and 6 fell, leaving 2 survivors (the deployer and seat 4). The wheel spun twice and picked seats 5 and 3. The final `finalize` reported seats 0, 3, 4 and 5 to the Tournament and started Game 2 in the same tx.
+  - The deployer never fell, so the "bots-only round resolves inside finalize" path was **not** exercised on Sepolia.
+  - Room 1 is now left in Game 2, waiting for the deployer's step.
+- **Game 3, coin plus one round (room 2).** Coin reveal → `finalize` → round 1 (a bot hid, the deployer guessed) → encrypted `guess` → resolve → reveal → `finalize` → round 2 opened. A user decryption of the deployer's own pouch returned 4, which is consistent with the reveal: the guess was wrong and the bot had hidden 6.
+- **Game 2, one round (room 3).** `createPracticeRoom(2)` (path drawn) → encrypted `step(3)` → resolve → reveal → `finalize`. Seats 0, 1 and 3 advanced, and round 2 opened.
+- **Not run on Sepolia:** `advance()` (a missed deadline), `scan()`, the Game 2 and Game 3 endings, `TournamentFinished`, and multiplayer rooms.
+
+### Measured (real Sepolia vs mock)
+
+| Tx | Sepolia gas | Mock gas | × | send→mined | mined→decrypt ready (tries) | finalize (send→mined) | finalize gas |
+|---|---|---|---|---|---|---|---|
+| G1 `createPracticeRoom(1)` | 1,266,677 | 438,144 | 2.9 | 4.5s | – | – | – |
+| G1 r1 `pick` (resolve + queue) | 1,057,186 | 295,387 | 3.6 | 10.6s | 5.5s (2) | 6.0s | 769,001 (opens r2; mock 323,361) |
+| G1 r2 `pick` | 655,506 | 295,387 | 2.2 | 10.4s | 3.1s (1) | 9.1s | 745,590 (opens r3; mock 296,960) |
+| G1 r3 `pick` | 655,340 | 295,387 | 2.2 | 9.4s | 3.5s (1) | 9.3s | 2,597,853 (wheel + GameOver + Game 2 start) |
+| G3 `createPracticeRoom(3)` (coin queued) | 2,059,792 | 504,419 | 4.1 | 10.1s | 3.4s (1) | 8.2s | 511,993 (coin → round 1) |
+| G3 `guess` (encrypted ebool) → resolve | 2,063,940 | 719,793 | 2.9 | 3.4s | 3.1s (1) | 8.9s | 419,342 (→ round 2) |
+| G2 `createPracticeRoom(2)` (path) | 2,632,757 | 832,009 | 3.2 | 18.0s | – | – | – |
+| G2 `step` (encrypted euint8) → resolve | 2,111,635 | 815,006 | 2.6 | 4.1s | 5.1s (1) | 7.0s | 529,167 (→ round 2) |
+
+Deploy gas:
+
+| Contract | Sepolia gas | Mock gas |
+|---|---|---|
+| Tournament | 7,504,369 | 1,072,611 |
+| TrapdoorFloor | 17,303,998 | 2,470,116 |
+| HiddenPath | 21,251,365 | 3,022,843 |
+| MarblesDuel | 19,282,303 | 2,748,441 |
+| `setModule` | 127,822 | 45,802 |
+
+- **Latency:**
+  - The relayer was much faster than in the spike. Decryption was usually ready on the first try, 3–5.5s after the receipt.
+  - Median full reveal step (move tx mined + decrypt + finalize mined): about **20s**.
+  - A full Game 1 round, from pick sent to the next round open, took about 24s.
+  - `fhevm.initializeCLIApi()` took 9.1s, including key download. Each `encrypt()` in Node took about 6.6s (the relayer builds the input proof). One user decryption took 3.3s.
+- **Gas vs mock:**
+  - Sepolia charges 2.2–4.1× the mock gas for game txs, about 7× for deploys, and 2.8× for `setModule`, which does no FHE.
+  - So the gap seems to come from Sepolia's gas pricing of state writes (new storage slots and code deposit), not from FHE. Txs that write many new slots, such as room creation or the first pick that fills RevealQueue storage, cost the most.
+  - Projection: the worst game tx should be about 3× its mock gas. For example, the Game 1 final finalize with a bots-only Game 2 round 1 is 1.51M mock, so about 4.5M on Sepolia.
+- **No per-tx gas cap was enforced:** the HiddenPath deploy ran with a 25.7M gas limit (21.25M used) and was mined. Do not rely on that; on a network that enforces EIP-7825 (16.78M), these deploys would have to be split up or slimmed down.
+- **Cost:**
+  - The effective gas price was 1,000,018 wei: a base fee of ~17 wei plus our 1e6 wei priority floor, which got every tx into the next block or the one after.
+  - Total: 0.0000657 ETH for the deploy and 0.0000181 ETH for the smoke run.
+
+### Node recipes that worked (Hardhat plugin 0.4.2 → `@zama-fhe/relayer-sdk` 0.4.1 node build)
+
+Public decrypt + finalize. Take the handles from the receipt's `RevealQueued` event, not from a view that might be stale:
+
+```ts
+await fhevm.initializeCLIApi(); // once
+const q = rc.logs.map((l) => { try { return mod.interface.parseLog(l); } catch { return null; } })
+  .find((e) => e?.name === "RevealQueued" && e.args[0] === roomId)!;
+const nonce = q.args[1] as bigint;
+const handles = [...(q.args[2] as string[])];
+const res = await fhevm.publicDecrypt(handles); // retry with backoff from 2s while "not allowed for public decryption"
+await mod.finalize(roomId, nonce, res.abiEncodedClearValues, res.decryptionProof, await fees());
+```
+
+- `res.clearValues[handle]` is a `bigint` for euint values and a `boolean` for ebool.
+- `abiEncodedClearValues` is plain `abi.encode` of the values in handle order, one 32-byte word each. That is why the contracts' `abi.decode(..., (uint32, uint32))` (Game 1), `(uint32)` (Game 2), `(bool)` and `(bool, bool)` (Game 3) work unchanged against the real KMS output.
+
+Encrypted input. The `userAddress` must be the tx sender, and the contract must be the game module, because the module is what calls `FHE.fromExternal`:
+
+```ts
+const enc = await fhevm.createEncryptedInput(moduleAddress, signer.address).add8(column).encrypt(); // or .addBool(odd)
+await hiddenPath.step(roomId, enc.handles[0], enc.inputProof, await fees());
+```
+
+User decryption: `fhevm.userDecryptEuint(FhevmType.euint8, handle, moduleAddress, signer)`.
+
+### Gotchas
+
+- `@zama-fhe/relayer-sdk` is marked deprecated but still worked against `relayer.testnet.zama.org` today. These recipes did **not** test the app's `@zama-fhe/sdk` 3.8.0. Its calls (`sdk.encrypt`, `sdk.decryption.decryptPublicValues`) should behave the same way but are unverified on Sepolia.
+- The public RPC is load-balanced. After a receipt, read state with `{ blockTag: receipt.blockNumber }` and retry until it answers, so you never act on a stale phase.
+- Room 1 shows that a Game 1 `finalize` can carry the whole Game 2 start (2.6M gas here). Whoever submits the final finalize pays for it.
