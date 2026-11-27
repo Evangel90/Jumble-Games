@@ -208,6 +208,195 @@ def set_eye_color(eyes_obj, color):
                     return
 
 
+# ARKit face units (MakeHuman "faceunits01" pack, CC0, by Mika Suominen) baked in as shape keys,
+# so the game can blink, smile, gasp and talk. Only the ones the game drives are exported; eye
+# direction uses bones instead (rotation, not a mesh blend).
+FACE_UNITS = [
+    "eyeBlinkLeft", "eyeBlinkRight", "eyeWideLeft", "eyeWideRight", "eyeSquintLeft", "eyeSquintRight",
+    "browInnerUp", "browDownLeft", "browDownRight", "browOuterUpLeft", "browOuterUpRight",
+    "cheekSquintLeft", "cheekSquintRight", "noseSneerLeft", "noseSneerRight",
+    "jawOpen", "mouthClose", "mouthFunnel", "mouthPucker",
+    "mouthSmileLeft", "mouthSmileRight", "mouthFrownLeft", "mouthFrownRight",
+    "mouthStretchLeft", "mouthStretchRight", "mouthPressLeft", "mouthPressRight",
+    "mouthRollLower", "mouthShrugUpper", "mouthUpperUpLeft", "mouthUpperUpRight",
+]
+
+
+def add_face_units(basemesh):
+    from bl_ext.blender_org.mpfb.services.faceservice import FaceService
+
+    TargetService.bulk_load_targets(basemesh, [{"target": n, "value": 0.0} for n in FACE_UNITS])
+    keys = [k.name for k in basemesh.data.shape_keys.key_blocks] if basemesh.data.shape_keys else []
+    log("face shape keys", len(keys), keys[:6])
+    # Carry them onto the eyebrows, eyelashes, eyes and teeth (via their MHCLO fitting data).
+    FaceService.interpolate_targets(basemesh)
+
+
+def boundary_loops(obj):
+    """Open-edge loops of a mesh: [(vertex indices, centre (world), edge count)]."""
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    edges = [e for e in bm.edges if e.is_boundary]
+    seen, loops = set(), []
+    for e in edges:
+        if e.index in seen:
+            continue
+        stack, comp = [e], []
+        seen.add(e.index)
+        while stack:
+            x = stack.pop()
+            comp.append(x)
+            for v in x.verts:
+                for y in v.link_edges:
+                    if y.is_boundary and y.index not in seen:
+                        seen.add(y.index)
+                        stack.append(y)
+        vs = {v.index for x in comp for v in x.verts}
+        c = sum((obj.matrix_world @ obj.data.vertices[i].co for i in vs), start=__import__("mathutils").Vector()) / len(vs)
+        loops.append((vs, c, len(comp)))
+    bm.free()
+    return loops
+
+
+def keep_skin_near_openings(basemesh, rig, reach=0.03):
+    """MakeHuman deletes the skin under each garment. At a neckline or cuff that leaves a hole you
+    can see through (the inside of the shirt's back). Keep the skin within `reach` of a garment's
+    open edges so openings show a neck and chest, not a void."""
+    from mathutils import kdtree
+
+    mw = basemesh.matrix_world
+    for obj in children_of(rig):
+        if ObjectService.get_object_type(obj) != "Clothes" or "suit" not in obj.name.lower():
+            continue
+        group = basemesh.vertex_groups.get(f"Delete.{obj.name.split('.', 1)[-1]}")
+        if group is None:
+            log("no delete group for", obj.name)
+            continue
+        mesh = obj.data
+        count = {}
+        for e in mesh.edges:
+            count[e.key] = 0
+        for p in mesh.polygons:
+            for k in p.edge_keys:
+                count[k] += 1
+        edge_verts = {i for k, n in count.items() if n == 1 for i in k}
+        tree = kdtree.KDTree(len(edge_verts))
+        for i in edge_verts:
+            tree.insert(obj.matrix_world @ mesh.vertices[i].co, i)
+        tree.balance()
+        freed = []
+        for v in basemesh.data.vertices:
+            if any(g.group == group.index for g in v.groups):
+                _, _, dist = tree.find(mw @ v.co)
+                if dist is not None and dist < reach:
+                    freed.append(v.index)
+        group.remove(freed)
+        log("kept skin near openings of", obj.name, len(freed), "verts")
+
+
+def subdivide(obj, levels=1):
+    """Smooth a low-poly garment (one Catmull-Clark step, applied before the armature)."""
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    if obj.data.shape_keys:
+        obj.shape_key_clear()  # face units carried over by interpolation; a shirt doesn't need them
+    mod = obj.modifiers.new("Smooth", "SUBSURF")
+    mod.levels = levels
+    mod.render_levels = levels
+    while obj.modifiers[0] != mod:
+        bpy.ops.object.modifier_move_up(modifier=mod.name)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+
+
+def copy_body_weights(garment, basemesh, reach=0.12):
+    """Around the neckline, give the garment the body's own skin weights (nearest face,
+    interpolated) so the collar moves exactly with the skin under it; MakeHuman's fitted
+    weights drift there and the chest pokes through the collar in some poses. Elsewhere the
+    garment keeps its own weights (a full transfer tears the armpits). Fades out over `reach`."""
+    from mathutils import kdtree
+
+    mw = garment.matrix_world
+    loops = boundary_loops(garment)
+    neck = max(loops, key=lambda l: l[1].z)[0]  # the highest opening
+    tree = kdtree.KDTree(len(neck))
+    for i in neck:
+        tree.insert(mw @ garment.data.vertices[i].co, i)
+    tree.balance()
+    zone = garment.vertex_groups.new(name="NeckZone")
+    for v in garment.data.vertices:
+        _, _, d = tree.find(mw @ v.co)
+        w = max(0.0, 1.0 - d / reach)
+        if w > 0:
+            zone.add([v.index], w * w * (3 - 2 * w), "REPLACE")
+
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = garment
+    garment.select_set(True)
+    mod = garment.modifiers.new("BodyWeights", "DATA_TRANSFER")
+    mod.object = basemesh
+    mod.use_vert_data = True
+    mod.data_types_verts = {"VGROUP_WEIGHTS"}
+    mod.vert_mapping = "POLYINTERP_NEAREST"
+    mod.layers_vgroup_select_src = "ALL"
+    mod.layers_vgroup_select_dst = "NAME"
+    mod.vertex_group = zone.name
+    bpy.ops.object.datalayout_transfer(modifier=mod.name)
+    while garment.modifiers[0] != mod:
+        bpy.ops.object.modifier_move_up(modifier=mod.name)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    for vg in list(garment.vertex_groups):
+        if vg.name.startswith("Delete.") or vg.name in ("body", "HelperGeometry", "JointCubes", "NeckZone"):
+            garment.vertex_groups.remove(vg)
+
+
+def add_eye_bones(rig, eyes_obj):
+    """Two eye bones under the head, eyeballs weighted 100% to them: the game turns them to aim
+    the gaze (look at the camera, at the floor, at the opponent)."""
+    import mathutils
+
+    mw = eyes_obj.matrix_world
+    pts = [mw @ v.co for v in eyes_obj.data.vertices]
+    to_rig = rig.matrix_world.inverted()
+    bpy.context.view_layer.objects.active = rig
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    rig.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = rig.data.edit_bones
+    head = next(b for b in eb if b.name.endswith("Head"))
+    prefix = head.name[: -len("Head")]
+    left_arm = next(b for b in eb if b.name.endswith("LeftArm"))
+    left_sign = 1.0 if (rig.matrix_world @ left_arm.head).x > 0 else -1.0
+    groups = {}
+    for side, sign in (("Left", left_sign), ("Right", -left_sign)):
+        side_pts = [p for p in pts if p.x * sign > 0]
+        lo = mathutils.Vector((min(p.x for p in side_pts), min(p.y for p in side_pts), min(p.z for p in side_pts)))
+        hi = mathutils.Vector((max(p.x for p in side_pts), max(p.y for p in side_pts), max(p.z for p in side_pts)))
+        radius = (hi.x - lo.x) / 2
+        centre = mathutils.Vector(((lo.x + hi.x) / 2, 0, (lo.z + hi.z) / 2))
+        # The cornea bulges forward (−Y in Blender): centre the pivot on the ball, behind it.
+        centre.y = hi.y - radius
+        b = eb.new(f"{prefix}{side}Eye")
+        b.head = to_rig @ centre
+        b.tail = to_rig @ (centre + mathutils.Vector((0, -radius * 1.5, 0)))
+        b.parent = head
+        b.use_connect = False
+        groups[b.name] = sign
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for vg in list(eyes_obj.vertex_groups):
+        eyes_obj.vertex_groups.remove(vg)
+    for name, sign in groups.items():
+        vg = eyes_obj.vertex_groups.new(name=name)
+        idx = [v.index for v in eyes_obj.data.vertices if (mw @ v.co).x * sign > 0]
+        vg.add(idx, 1.0, "REPLACE")
+    log("eye bones", list(groups))
+
+
 CUTOUT_KINDS = {"Hair", "Eyebrows", "Eyelashes", "Eyes"}  # eyes: clear cornea over the iris
 
 
@@ -283,8 +472,11 @@ def build(c):
         rig = basemesh.parent
     log("rig", rig.name if rig else None, "children", [o.name for o in children_of(rig)])
 
-    # Bake the phenotype into the mesh, then apply masks (helpers + skin hidden under clothes).
+    # Bake the phenotype into the mesh, add the face shape keys, then apply masks (helpers +
+    # skin hidden under clothes).
     TargetService.bake_targets(basemesh)
+    keep_skin_near_openings(basemesh, rig)
+    add_face_units(basemesh)
     ExportService.bake_modifiers_remove_helpers(basemesh, bake_masks=True, bake_subdiv=False, remove_helpers=True)
 
     for obj in children_of(rig):
@@ -296,13 +488,16 @@ def build(c):
         fix_material_alpha(obj, "Hair" if (kind == "Clothes" and "shoes" in name) else kind)
         if kind == "Clothes" and "suit" in name:
             restyle_suit(obj, rig, c)
-            inflate(obj, 0.004)
+            subdivide(obj)
+            inflate(obj, 0.006)  # Catmull-Clark pulls the cloth in; push it back out past the skin
+            copy_body_weights(obj, basemesh)
         elif kind == "Clothes" and "shoes" in name:
             trim_socks(obj)
         elif kind == "Hair" and c.get("hair_tint"):
             tint_hair(obj, c["hair_tint"])
         elif kind == "Eyes":
             set_eye_color(obj, c["eyes"])
+            add_eye_bones(rig, obj)
 
     shrink_textures(1024)
 

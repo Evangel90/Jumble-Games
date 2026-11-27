@@ -30,8 +30,10 @@ function collectBones(root: THREE.Object3D) {
   return map
 }
 
-function firstBoneChild(b: THREE.Object3D) {
-  return b.children.find(isJoint) as THREE.Bone | undefined
+/** The first child joint, optionally only one the other rig also has (our eye bones aren't in
+ * the Mixamo clips, so they mustn't decide which way the head "points"). */
+function firstBoneChild(b: THREE.Object3D, among?: Map<string, THREE.Bone>) {
+  return b.children.find((c) => isJoint(c) && (!among || among.has(canonicalBoneName(c.name)))) as THREE.Bone | undefined
 }
 
 function worldDir(b: THREE.Bone, child: THREE.Bone) {
@@ -99,7 +101,7 @@ export function retargetClip(
     const b = tgtBones.get(n)!
     rig.restLocalPos.set(n, b.position.clone())
     const restWorld = b.getWorldQuaternion(new THREE.Quaternion())
-    const child = firstBoneChild(b)
+    const child = firstBoneChild(b, src)
     const sDir = srcRestDir.get(n)
     let align = new THREE.Quaternion()
     if (child && sDir) {

@@ -44,6 +44,9 @@ One-time setup:
 2. Install the MPFB extension: `blender -b --online-mode -c extension install -e mpfb`.
 3. Download the MakeHuman CC0 system assets into `assets-src/vendor/mh_system/`. See `makehuman_system_assets_cc0.zip` at static.makehumancommunity.org.
 4. Symlink each asset folder (clothes, eyebrows, eyelashes, eyes, hair, proxymeshes, skins, teeth, tongue) into `~/Library/Application Support/Blender/5.x/extensions/.user/blender_org/mpfb/data/`.
+5. Download MakeHuman's `faceunits01` pack (ARKit face units, CC0, by Mika Suominen) from static.makehumancommunity.org into `assets-src/vendor/faceunits01/`, and symlink its `targets` folder into the same `mpfb/data/` folder as `targets`.
+
+The build adds 31 face shape keys (blinks, brows, smile, frown, jaw, lips) carried onto the brows, lashes and hair, two eye bones for gaze, a once-subdivided top with the body's own weights at the neckline, and then compresses each GLB with meshopt (`npx @gltf-transform/cli`), about 1 MB per contestant.
 
 Then run:
 
@@ -56,7 +59,7 @@ To preview, run `npm run dev` in `app/`, then open `/?view=cast`. It shows anima
 
 ## Still to do
 
-- [ ] Facial expression morph targets (blink, worry, smile, fear) from MakeHuman's expression units, with brows and lashes following.
+- [x] Facial expression morph targets from MakeHuman's ARKit face units, with brows, lashes and hair following. `app/src/scene/characters/life.ts` drives blinks, gaze, expressions and talking.
 - [x] Mixamo animation clips: nine are in `assets-src/animations/`, converted to `app/public/animations/*.glb` by `tools/characters/convert_fbx.py`. `app/src/scene/characters/retarget.ts` retargets them at load time onto any Mixamo-named skeleton, which covers both MakeHuman's A-pose rig and Mixamo characters.
 - [ ] LED seat badge and glyph on the chest.
-- [ ] Mesh/texture compression (meshopt + KTX2/WebP) to cut the current ~13 MB for the cast.
+- [x] Mesh compression (meshopt): the cast is about 8.7 MB (textures were already WebP).

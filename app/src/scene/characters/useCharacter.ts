@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { retargetClip } from './retarget'
+import { CharacterLife, type Expression, type GazeTarget } from './life'
+import { upgradeCharacter } from './materials'
+
+export type { Expression, GazeTarget } from './life'
 
 /** Mixamo clips converted by tools/characters/convert_fbx.py. */
 export const CLIPS = ['idle', 'nervous', 'walk', 'fall', 'victory', 'defeated', 'climb', 'sit', 'button'] as const
@@ -25,6 +29,17 @@ export interface CharacterHandle {
   /** Cross-fade to a clip. Re-requesting the current clip is a no-op unless `restart`. */
   play: (clip: ClipId, opts?: { fade?: number; restart?: boolean; timeScale?: number }) => void
   current: () => ClipId | null
+  /**
+   * Facial expression. `null` returns to the clip's own mood (victory → cheer, defeated → sad,
+   * nervous → tense, fall → shock, otherwise neutral). Optional weight 0..1 and duration.
+   */
+  expression: (name: Expression | null, weight?: number, seconds?: number) => void
+  /** Where the eyes (and partly the head) look: a world point, 'camera', or null (ahead, wandering). */
+  lookAt: (target: GazeTarget, headFollow?: number) => void
+  /** Mouth and head move as if speaking while true (the host while a line plays). */
+  setTalking: (on: boolean) => void
+  /** True if this character has face morphs and eye bones (the MakeHuman cast). */
+  hasFace: boolean
 }
 
 /**
@@ -37,6 +52,7 @@ export function useCharacter(id: string, initial: ClipId = 'idle'): CharacterHan
 
   const scene = useMemo(() => {
     const s = cloneSkinned(gltf.scene) as THREE.Group
+    upgradeCharacter(s)
     s.traverse((o) => {
       const m = o as THREE.Mesh
       if (m.isMesh) {
@@ -65,11 +81,18 @@ export function useCharacter(id: string, initial: ClipId = 'idle'): CharacterHan
   }, [scene, clipGltfs])
 
   const currentRef = useRef<ClipId | null>(null)
+  // Built while the skeleton is still in its rest pose (before the first mixer update).
+  const life = useMemo(() => new CharacterLife(scene), [scene])
+  const camera = useThree((s) => s.camera)
 
   const handle = useMemo<CharacterHandle>(
     () => ({
       scene,
       current: () => currentRef.current,
+      expression: (name, weight, seconds) => life.expression(name, weight, seconds),
+      lookAt: (target, headFollow = 1) => life.aim(target, headFollow),
+      setTalking: (on) => life.speak(on),
+      hasFace: life.hasFace,
       play(clip, { fade = 0.35, restart = false, timeScale = 1 } = {}) {
         const next = actions.get(clip)!
         next.timeScale = timeScale
@@ -80,7 +103,7 @@ export function useCharacter(id: string, initial: ClipId = 'idle'): CharacterHan
         currentRef.current = clip
       },
     }),
-    [scene, actions],
+    [scene, actions, life],
   )
 
   useEffect(() => {
@@ -95,6 +118,9 @@ export function useCharacter(id: string, initial: ClipId = 'idle'): CharacterHan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handle])
 
-  useFrame((_, dt) => mixer.update(Math.min(dt, 0.1)))
+  useFrame(({ clock }, dt) => {
+    mixer.update(Math.min(dt, 0.1))
+    life.update(Math.min(dt, 0.1), clock.elapsedTime, currentRef.current, camera)
+  })
   return handle
 }

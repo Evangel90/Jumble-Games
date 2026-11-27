@@ -1,10 +1,8 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { ContactShadows, Environment, Html, Lightformer, OrbitControls, useGLTF } from '@react-three/drei'
+import { Suspense, useEffect, useState } from 'react'
+import { Canvas } from '@react-three/fiber'
+import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
-import * as THREE from 'three'
-import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
-import { retargetClip } from '../scene/characters/retarget'
+import { useCharacter, type Expression } from '../scene/characters/useCharacter'
 import './preview.css'
 
 const CLIPS = [
@@ -39,50 +37,18 @@ const camY = Number(params.get('y') ?? 1.45)
 const targetY = Number(params.get('ty') ?? 1.0)
 const initialClip = (CLIPS.find((c) => c.id === params.get('clip'))?.id ?? 'idle') as ClipId
 const showLabels = params.get('labels') !== '0'
-const CLIP_URLS = CLIPS.map((c) => `/animations/${c.id}.glb`)
+const spacing = Number(params.get('dx') ?? 1.1)
+const aim = Number(params.get('aim') ?? 1)
 
-function Contestant({ id, x, clip }: { id: string; x: number; clip: ClipId }) {
-  const gltf = useGLTF(`/characters/${id}.glb`)
-  const clipGltfs = useGLTF(CLIP_URLS)
-
-  // SkeletonUtils.clone rebinds skinned meshes to the cloned bones (Object3D.clone does not).
-  const scene = useMemo(() => {
-    const s = cloneSkinned(gltf.scene)
-    s.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (m.isMesh) {
-        m.castShadow = true
-        m.receiveShadow = true
-        m.frustumCulled = false
-      }
-    })
-    return s
-  }, [gltf])
-
-  // Retarget every clip onto this body while it is still in its rest pose.
-  const { mixer, actions } = useMemo(() => {
-    const m = new THREE.AnimationMixer(scene)
-    const a = new Map<ClipId, THREE.AnimationAction>()
-    CLIPS.forEach((c, i) => {
-      const src = clipGltfs[i]
-      a.set(c.id, m.clipAction(retargetClip(src.animations[0], src.scene, scene)))
-    })
-    return { mixer: m, actions: a }
-  }, [scene, clipGltfs])
-
-  useEffect(() => {
-    const next = actions.get(clip)!
-    next.reset().fadeIn(0.35).play()
-    return () => {
-      next.fadeOut(0.35)
-    }
-  }, [clip, actions])
-
-  useFrame((_, dt) => mixer.update(Math.min(dt, 0.1)))
-
+function Contestant({ id, x, clip, face, look, talk }: { id: string; x: number; clip: ClipId; face: Expression | null; look: boolean; talk: boolean }) {
+  const char = useCharacter(id, clip)
+  useEffect(() => char.play(clip, { restart: true }), [clip, char])
+  useEffect(() => char.expression(face), [face, char])
+  useEffect(() => char.lookAt(look ? 'camera' : null, aim), [look, char])
+  useEffect(() => char.setTalking(talk), [talk, char])
   return (
     <group position={[x, 0, 0]}>
-      <primitive object={scene} />
+      <primitive object={char.scene} />
       {showLabels && (
         <Html position={[0, -0.12, 0.3]} center>
           <div className="name-tag">{NAMES[id] ?? id}</div>
@@ -92,8 +58,16 @@ function Contestant({ id, x, clip }: { id: string; x: number; clip: ClipId }) {
   )
 }
 
+const FACES: (Expression | null)[] = [null, 'neutral', 'smile', 'joy', 'cheer', 'relief', 'focus', 'tense', 'fear', 'shock', 'sad', 'smirk']
+
 export function CastPreview() {
   const [clip, setClip] = useState<ClipId>(initialClip)
+  const [face, setFace] = useState<Expression | null>((params.get('face') as Expression) || null)
+  const [look, setLook] = useState(params.get('look') === '1')
+  const [talk, setTalk] = useState(params.get('talk') === '1')
+  useEffect(() => {
+    ;(window as unknown as { __preview: unknown }).__preview = { setClip, setFace, setLook, setTalk }
+  }, [])
   return (
     <div className="preview">
       <Canvas shadows dpr={[1, 2]} camera={{ position: [0, camY, camZ], fov: 30 }}>
@@ -119,7 +93,7 @@ export function CastPreview() {
         </Environment>
         <Suspense fallback={null}>
           {ids.map((id, i) => (
-            <Contestant key={id} id={id} clip={clip} x={(i - (ids.length - 1) / 2) * 1.1} />
+            <Contestant key={id} id={id} clip={clip} face={face} look={look} talk={talk} x={(i - (ids.length - 1) / 2) * spacing} />
           ))}
         </Suspense>
         <mesh rotation-x={-Math.PI / 2} receiveShadow>
@@ -146,6 +120,19 @@ export function CastPreview() {
               {c.label}
             </button>
           ))}
+        </div>
+        <div className="row">
+          {FACES.map((f) => (
+            <button key={f ?? 'auto'} className={f === face ? 'chip active' : 'chip'} onClick={() => setFace(f)}>
+              {f ?? 'Auto face'}
+            </button>
+          ))}
+          <button className={look ? 'chip active' : 'chip'} onClick={() => setLook(!look)}>
+            Look at camera
+          </button>
+          <button className={talk ? 'chip active' : 'chip'} onClick={() => setTalk(!talk)}>
+            Talk
+          </button>
         </div>
       </nav>
     </div>
