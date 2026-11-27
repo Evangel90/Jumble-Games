@@ -40,21 +40,24 @@ Every set change is a short cinematic of about 6 to 10 seconds. It also covers t
   - Then there is a slow-motion cut to your own result.
 - **Second chance (D5):** if a refill is needed, the pit lights up and a spotlight lottery picks who climbs back.
 
-### Stage 2: Hidden Path
+### Stage 2: Hidden Path (D35, D36)
 
-- The platform sinks. Eight columns of hexagonal pillars rise out of thick fog, five rows deep, across the gap.
-- **Your view:** you carry a lantern. Only the tiles you have personally tested stay lit, and only you can see them.
-- **Opponents:** they are silhouettes inside a fog bank, shown on their row (public) but never on a column (private). Their progress also appears on the LED-wall leaderboard.
-- **A step:** the lantern flickers, the pillar strains, and then it either holds or crumbles. On a fall you are caught by a cable and winched back up.
-- **The private scan:** a beam from your lantern that only you can see. Opponents only see a "SCAN USED" flash on the LED wall.
+- **The set:** a deep, lit shaft cut into the arena. Your 8×5 field of stone-and-steel pillars rises out of it row by row; drifting fog banks and a glow far below show the drop. A gantry overhead carries every player's safety cable on a trolley.
+- **Opponents:** each crosses a single-file runway of 5 pillars beside your field, fully visible. A runway shows rows only, so columns stay private.
+- **Your view:** pillars you've learned about keep their light (gold trail, green/red scans). In your next row, brighter pillars are likelier to be safe, from what you know.
+- **A step:** you jump as soon as you lock in and balance on the pillar while it strains and sparks. Then it locks with a flash, or shatters: you drop, the cable bites, and you're winched back.
+- **The scan:** once per game, a private test of one pillar; others see "SCAN USED" on the LED wall.
+- **The end:** the path is decrypted and lit green row by row.
 
-### Stage 3: Marbles Duel
+### Stage 3: Marbles Duel (D37)
 
-- The arena drops to near-silence for a close-up duel. Two finalists sit on raised podiums facing each other across a single glass table under one spotlight. The crowd is quiet.
-- **The bet:** the hider's fist closes over marbles, and the camera alternates close-ups between the two players.
-- **The guess:** the guesser slams ODD or EVEN on a big button on the podium.
-- **The result:** hands open, the result shows, and physics marbles pour across the table into the winner's pouch.
-- **Your pouch:** it is a glass jar that only you see filled. Your opponent's jar shows a "?" fog effect.
+- **The set:** the dome drops to near-darkness. Two finalists stand across a smoked-glass table on a lit round stage, under one spotlight. The host watches from the side.
+- **On the table, per finalist:** a glass jar (their pouch), a steel vault, and big ODD / EVEN buttons. Your jar is clear and shows your count; theirs is frosted with a "?". There are always exactly 20 marbles.
+- **Hiding:** the hider's vault lid is open for them while they choose, and marbles roll from their jar into it. On sealing, the lid shuts and the seam glows cyan.
+- **Calling:** the caller lights ODD or EVEN, then seals with a press.
+- **The wait:** hard cuts between the two faces while the chain checks the parity, then a close shot of the vault.
+- **The reveal:** the vault opens, a hologram shows the call, then RIGHT / WRONG. Marbles arc across the table to whoever gained: the winner celebrates, the loser slumps. Finalists see the count, because they can work it out from their own pouch. Spectators see an empty tray and an anonymous glow, and the wall says "COUNT STAYS PRIVATE".
+- **The end:** the champion is named and the camera circles them.
 
 ### Finale: The Reveal (the fairness proof)
 

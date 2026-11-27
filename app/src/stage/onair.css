@@ -1,0 +1,123 @@
+.onair {
+  position: absolute;
+  left: max(24px, env(safe-area-inset-left));
+  bottom: 30%;
+  pointer-events: none;
+  z-index: 4;
+}
+.strap {
+  display: inline-flex;
+  flex-direction: column;
+  padding: 10px 18px 10px 16px;
+  border-left: 4px solid #ffd34d;
+  background: linear-gradient(90deg, rgba(8, 10, 16, 0.92), rgba(8, 10, 16, 0.6) 80%, transparent);
+  animation: strap-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.strap-name {
+  font: 400 34px/1 'Anton', sans-serif;
+  letter-spacing: 0.04em;
+  color: #fff;
+}
+.strap-role {
+  margin-top: 4px;
+  font: 600 14px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #ffd34d;
+}
+@keyframes strap-in {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+@media (max-width: 720px) {
+  .onair {
+    left: 12px;
+    bottom: auto;
+    top: 34%;
+  }
+  .strap-name {
+    font-size: 24px;
+  }
+  .strap-role {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strap {
+    animation: none;
+  }
+}
+
+/* ---- game ident ---------------------------------------------------------------------- */
+.ident {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: #04050a;
+  animation: ident-out 0.6s ease 2s forwards;
+}
+.ident-band {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--ident) 22%, transparent) 50%, transparent 70%);
+  animation: ident-sweep 2.2s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+.ident-text {
+  position: relative;
+  text-align: center;
+  padding: 0 16px;
+  animation: rise-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ident-kicker {
+  font: 700 14px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.4em;
+  color: #9aa4b8;
+}
+.ident-name {
+  font: 400 clamp(48px, 12vw, 120px) / 1 'Anton', sans-serif;
+  letter-spacing: 0.02em;
+  color: var(--ident);
+  text-shadow: 0 0 40px color-mix(in srgb, var(--ident) 50%, transparent);
+}
+.ident-sub {
+  margin-top: 10px;
+  font: 600 16px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #e6eaf2;
+}
+@keyframes ident-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes ident-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ident-band,
+  .ident-text {
+    animation: none;
+  }
+}

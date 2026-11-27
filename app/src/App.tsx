@@ -1,16 +1,61 @@
+import { useEffect, useState } from 'react'
 import { CastPreview } from './preview/CastPreview'
 import { JumblerPreview } from './preview/JumblerPreview'
 import { TrapdoorStage } from './stage/TrapdoorStage'
+import { PathStage } from './stage/path/PathStage'
+import { DuelStage } from './stage/duel/DuelStage'
+import { useShow } from './stage/show'
+import { Lobby } from './lobby/Lobby'
+import { useNet } from './chain/net'
+import { ChainDriver, attachShow } from './chain/OnlineShow'
+import { applySeat } from './front/profile'
+import { score } from './audio/score'
+import { GameIdent } from './stage/GameIdent'
 
 /**
- * Views until the full game shell exists:
- *   /                 Game 1 visual slice (simulated chain)
+ * Views:
+ *   /                 title screen: play online (Sepolia) or practice offline
+ *   /?room=N          join / rejoin online room N
+ *   /?practice        straight into the offline practice (Game 1)
+ *   /?game=2|3        offline practice of Game 2 / the final
  *   /?view=cast       cast + animation check
  *   /?view=robot      the old robot placeholder
  */
+const params = new URLSearchParams(window.location.search)
+const direct = params.has('practice') || params.has('game')
+
 export default function App() {
-  const view = new URLSearchParams(window.location.search).get('view')
+  const view = params.get('view')
+  const [screen, setScreen] = useState<'title' | 'practice' | 'online'>(direct ? 'practice' : 'title')
+  const live = useNet((s) => s.mode === 'online' && !!s.room && s.room.stage >= 1 && s.room.stage <= 3)
+  const game = useShow((s) => s.game)
+  // The host started (or we re-attached to a running room): put its current game on screen.
+  useEffect(() => {
+    if (screen === 'title' && live) {
+      attachShow()
+      setScreen('online')
+    }
+  }, [screen, live])
+
   if (view === 'cast') return <CastPreview />
   if (view === 'robot') return <JumblerPreview />
-  return <TrapdoorStage />
+  if (screen === 'title')
+    return (
+      <Lobby
+        onPractice={(seat) => {
+          applySeat(seat)
+          // Audio already started on the menus: go straight into the show, no "Enter" click.
+          useShow.setState({ carriedOver: score.started })
+          setScreen('practice')
+        }}
+      />
+    )
+  const stage = game === 3 ? <DuelStage key="g3" /> : game === 2 ? <PathStage key="g2" /> : <TrapdoorStage key="g1" />
+  return (
+    <>
+      {screen === 'online' && <ChainDriver />}
+      {stage}
+      <GameIdent game={game} skipFirst={direct} />
+    </>
+  )
 }

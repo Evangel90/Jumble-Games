@@ -60,25 +60,19 @@ Every seat has an encrypted move slot each round.
 
 The resolve logic never checks whether a seat is a human or a bot. Nobody is ever granted access to bot state or floor/path state.
 
-### Game 1 operation budget (8 seats, 32 tiles, one resolve)
+### Game 1 operation budget (built: `games/TrapdoorFloor.sol`, D25–D34)
 
-| Step | FHE ops |
+Picks are public (D34), so Game 1 is the exception to the seat model above: a human `pick(room, tile)` is a plain tx, bot tiles come from public randomness at round open, and the only encrypted state is the floor. One round is 2 txs: the last pick (or `advance` after the deadline) resolves; `finalize` applies the verdict and opens the next round in the same tx.
+
+| Step (tx) | FHE ops |
 |---|---|
-| Mask human picks (`and 31`) | ≤ 8 |
-| Bot picks (`randEuint8(32)`) | ≤ 8 (human + bot = 8 total with the line above) |
-| Fresh trapdoors: 3 × `randEuint32`, 2 × `and`, 1 × `or` into the floor | 6 |
-| One-hot masks: `shl(1, pick)` | 8 |
-| Collision mask: running `seen`/`dup` with `and` + `or` | ~22 |
-| `danger = floor \| dup` | 1 |
-| `fell_i = (danger & onehot_i) != 0` | 16 |
-| `shownTile_i = select(fell_i, 255, pick_i)` (survivors' tiles only) | 8 |
-| Refill priority: 1 × `randEuint32` | 1 |
-| **Total** | **~78 ops** |
+| Round open (in `onStageStart` / `finalize`): fresh traps = AND of 3 `randEuint32` (rounds 1–2) or 2 (round 3+), OR into the floor | 5 (round 1), 6 (round 2), 4 (round 3+) |
+| Resolve (last `pick` / `advance`): `verdict = floor AND occupiedTiles` (scalar) + 1 `randEuint32` for the wheel; both queued in one reveal | 2 |
+| Finalize: `checkSignatures`, fell_i = verdict bit at tile_i, holes, wheel (all plaintext) | 0 |
 
-- **Gas:** about 11.7M at roughly 150k per op, under the ~16.7M per-transaction cap.
-- **HCU:** about 4M, against 20M allowed. Sequential depth about 1.2M, against 5M allowed.
-- **Fallback if real gas is higher:** split into `draw(room)` (bot picks and trapdoors) and `resolve(room)`. Checked in the first mock measurement.
-- **One reveal per round:** 8 `fell` booleans, 8 `shownTile` values and 1 priority value, well under the 2048-bit limit.
+- **Worst tx: 6 ops, dependency depth 4** (a bots-only round, opened and resolved inside `finalize`). Far under the ~80-op / ~60-depth limits, so no split is needed.
+- **One reveal per round:** 2 × `uint32` (traps under occupied tiles, wheel random). The verdict word only exposes floor bits where someone stood, which the fell/survived results reveal anyway.
+- Measured gas and HCU: `docs/ZAMA_API_NOTES.md`, "Game 1 measurements".
 
 ### Game 2 and Game 3
 
