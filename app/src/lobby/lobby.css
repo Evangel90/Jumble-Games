@@ -559,7 +559,8 @@
 
 /* ---- how to play ----------------------------------------------------------------- */
 .sheet-backdrop {
-  position: absolute;
+  position: fixed;
+  z-index: 60;
   inset: 0;
   display: grid;
   place-items: center;
@@ -730,4 +731,19 @@
   .live-bug .dot {
     animation: none;
   }
+}
+
+/* ---- in-game menu ---------------------------------------------------------------- */
+.sheet.game-menu {
+  width: min(440px, 100%);
+  gap: 10px;
+}
+.game-menu .menu-btn {
+  width: 100%;
+}
+.menu-btn.danger {
+  border-color: rgba(255, 92, 112, 0.35);
+}
+.menu-btn.danger .menu-label {
+  color: #ff8b99;
 }

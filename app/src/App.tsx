@@ -11,6 +11,7 @@ import { ChainDriver, attachShow } from './chain/OnlineShow'
 import { applySeat } from './front/profile'
 import { score } from './audio/score'
 import { GameIdent } from './stage/GameIdent'
+import { GameMenu } from './stage/GameMenu'
 
 /**
  * Views:
@@ -56,6 +57,7 @@ export default function App() {
       {screen === 'online' && <ChainDriver />}
       {stage}
       <GameIdent game={game} skipFirst={direct} />
+      <GameMenu />
     </>
   )
 }

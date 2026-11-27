@@ -9,6 +9,7 @@ import { score } from '../audio/score'
 import { crowdReact } from '../stage/fx'
 import { FrontScene, useFront } from '../front/FrontScene'
 import { BIOS } from '../front/bios'
+import { HowTo } from '../front/HowTo'
 import { cleanNick, useProfile } from '../front/profile'
 import './lobby.css'
 
@@ -34,7 +35,21 @@ type Panel = 'title' | 'select' | 'online'
  * simulated chain; online play is a Tournament room on Sepolia.
  */
 export function Lobby({ onPractice }: { onPractice: (seat: number) => void }) {
-  const [panel, setPanel] = useState<Panel>(() => (savedRoom() !== null ? 'online' : 'title'))
+  const [panel, setPanelState] = useState<Panel>(() => (savedRoom() !== null ? 'online' : 'title'))
+  // Menus are pages in the browser's history: Back (or a swipe back on a phone) goes up a level.
+  const setPanel = (p: Panel) => {
+    if (p === panel) return
+    if (p === 'title' && window.history.state?.panel) window.history.back()
+    else {
+      window.history.pushState({ panel: p }, '')
+      setPanelState(p)
+    }
+  }
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => setPanelState((e.state?.panel as Panel | undefined) ?? 'title')
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
   const [howTo, setHowTo] = useState(false)
   const [ready, setReady] = useState(false)
   const { progress, active } = useProgress()
@@ -417,60 +432,5 @@ function RoomView() {
         <div className="lobby-busy">Waiting for the host to start… share the link to fill more seats.</div>
       )}
     </>
-  )
-}
-
-const GAMES = [
-  {
-    n: 1,
-    name: 'Trapdoor Floor',
-    who: '8 players · 4 go through',
-    text: 'Pick one of 32 tiles. Some are trapdoors, and nobody can see which: the floor is encrypted on-chain. Stand on a trapdoor and you drop. Fresh traps arrive every round, faster from round 3. If too many fall, a wheel driven by encrypted randomness gives a second chance.',
-  },
-  {
-    n: 2,
-    name: 'Hidden Path',
-    who: '4 players · 2 go through',
-    text: 'Cross five rows of pillars. Only a hidden path three pillars wide holds, drifting from row to row. Your column stays encrypted, so rivals see how far you got but never where you stepped. One private scan per game tests a pillar for your eyes only.',
-  },
-  {
-    n: 3,
-    name: 'Marbles Duel',
-    who: 'The final · 2 players',
-    text: 'Ten marbles each, in pouches nobody else can read. One hides 1–10 marbles, the other calls odd or even, and both moves are sealed at the same time. Right: take them. Wrong: pay them. Empty pouch loses; after 6 rounds the bigger pouch is champion.',
-  },
-]
-
-function HowTo({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [onClose])
-  return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal aria-label="How to play" onClick={(e) => e.stopPropagation()}>
-        <div className="fo-panel-head">
-          <span className="kicker">How to play</span>
-          <button className="link" onClick={onClose}>
-            Close ✕
-          </button>
-        </div>
-        <div className="games">
-          {GAMES.map((g) => (
-            <div key={g.n} className="game-card">
-              <div className="game-n">GAME {g.n}</div>
-              <div className="game-name">{g.name}</div>
-              <div className="game-who">{g.who}</div>
-              <p>{g.text}</p>
-            </div>
-          ))}
-        </div>
-        <p className="fine">
-          <b>Why it's fair:</b> every hidden thing (the floor, the path, the pouches) is fixed and encrypted with Zama's FHE before anyone
-          moves, and computed on while still encrypted. Results are decrypted with signed proofs the contract checks.
-        </p>
-      </div>
-    </div>
   )
 }
