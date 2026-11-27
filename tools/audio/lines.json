@@ -1033,7 +1033,7 @@
   "who": "lead",
   "hype": true,
   "key": "escalate.1",
-  "text": "Round three! And from now on, the trapdoors come in twice as fast!"
+  "text": "Round three! From now on, twice as many new trapdoors open up every round!"
  },
  {
   "group": "held",
@@ -1314,5 +1314,1349 @@
   "hype": false,
   "key": "over.co.1",
   "text": "And the rest of that floor stays encrypted until the tournament is over. Nobody knows how close they came."
+ },
+ {
+  "group": "p2intro",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.intro.1",
+  "text": "Welcome to game two, the Hidden Path! Four players, five rows of pillars, and a path that nobody can see!"
+ },
+ {
+  "group": "p2intro",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.intro.2",
+  "text": "The floor is gone! In its place, the Hidden Path! Pillars, fog, and one safe way across!"
+ },
+ {
+  "group": "p2introCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.intro.co.1",
+  "text": "Each row has three safe pillars side by side, and that band only shifts two columns from row to row. The path itself is encrypted on-chain."
+ },
+ {
+  "group": "p2introCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.intro.co.2",
+  "text": "And here's the twist, Max. Every step is encrypted. We'll see who moves up a row, but never which pillar they used."
+ },
+ {
+  "group": "p2spectate",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.spectate.1",
+  "text": "You're watching this one. Four players, one hidden path!"
+ },
+ {
+  "group": "p2choose",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.choose.1",
+  "text": "Pick your pillar! Choose wisely!"
+ },
+ {
+  "group": "p2choose",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.choose.2",
+  "text": "Out into the fog! Where will they step?"
+ },
+ {
+  "group": "p2chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.again.1",
+  "text": "Next round! Back out into the fog!"
+ },
+ {
+  "group": "p2chooseAgain",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.again.2",
+  "text": "Here we go again! Pick your pillar!"
+ },
+ {
+  "group": "p2roundCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.round.co.1",
+  "text": "Remember, a miss tells you where the band isn't. That's information."
+ },
+ {
+  "group": "p2roundCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.round.co.2",
+  "text": "Nobody can copy anyone here. Every column is private."
+ },
+ {
+  "group": "p2roundCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.round.co.3",
+  "text": "The players only learn from their own steps. Nobody else gives anything away."
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.1.dami",
+  "text": "Dami's step is in!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.1.rosa",
+  "text": "Rosa's step is in!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.1.kenji",
+  "text": "Kenji's step is in!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.1.aisha",
+  "text": "Aisha's step is in!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.1.bjorn",
+  "text": "Bjorn's step is in!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.1.priya",
+  "text": "Priya's step is in!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.1.marcus",
+  "text": "Marcus's step is in!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.1.lena",
+  "text": "Lena's step is in!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.2.dami",
+  "text": "Dami has made a move!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.2.rosa",
+  "text": "Rosa has made a move!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.2.kenji",
+  "text": "Kenji has made a move!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.2.aisha",
+  "text": "Aisha has made a move!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.2.bjorn",
+  "text": "Bjorn has made a move!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.2.priya",
+  "text": "Priya has made a move!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.2.marcus",
+  "text": "Marcus has made a move!"
+ },
+ {
+  "group": "p2sent",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.sent.2.lena",
+  "text": "Lena has made a move!"
+ },
+ {
+  "group": "p2scan",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.scan.1.dami",
+  "text": "Dami uses the scan! A private look at one pillar!"
+ },
+ {
+  "group": "p2scan",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.scan.1.rosa",
+  "text": "Rosa uses the scan! A private look at one pillar!"
+ },
+ {
+  "group": "p2scan",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.scan.1.kenji",
+  "text": "Kenji uses the scan! A private look at one pillar!"
+ },
+ {
+  "group": "p2scan",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.scan.1.aisha",
+  "text": "Aisha uses the scan! A private look at one pillar!"
+ },
+ {
+  "group": "p2scan",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.scan.1.bjorn",
+  "text": "Bjorn uses the scan! A private look at one pillar!"
+ },
+ {
+  "group": "p2scan",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.scan.1.priya",
+  "text": "Priya uses the scan! A private look at one pillar!"
+ },
+ {
+  "group": "p2scan",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.scan.1.marcus",
+  "text": "Marcus uses the scan! A private look at one pillar!"
+ },
+ {
+  "group": "p2scan",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.scan.1.lena",
+  "text": "Lena uses the scan! A private look at one pillar!"
+ },
+ {
+  "group": "p2youScan",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.you.scan",
+  "text": "You're scanning! Only you will see the answer!"
+ },
+ {
+  "group": "p2scanSafe",
+  "who": "co",
+  "hype": false,
+  "key": "p2.scan.safe",
+  "text": "That pillar's safe. And only you know it."
+ },
+ {
+  "group": "p2scanBad",
+  "who": "co",
+  "hype": false,
+  "key": "p2.scan.bad",
+  "text": "Not that one! Good thing you looked first."
+ },
+ {
+  "group": "p2lock",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.lock.1",
+  "text": "All the steps are in! Into the fog they go!"
+ },
+ {
+  "group": "p2lock",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.lock.2",
+  "text": "Everyone's committed! Hold your breath!"
+ },
+ {
+  "group": "p2checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.check.co.1",
+  "text": "Right now the contract compares every encrypted column with the encrypted path. It never learns where anyone stepped."
+ },
+ {
+  "group": "p2checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.check.co.2",
+  "text": "In a moment the network decrypts just four answers. Did each player move up? Yes or no."
+ },
+ {
+  "group": "p2checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.check.co.3",
+  "text": "The columns stay secret until the very end of the game."
+ },
+ {
+  "group": "p2checkLead",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.check.1",
+  "text": "Hold on to your seats!"
+ },
+ {
+  "group": "p2checkLead",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.check.2",
+  "text": "The pillars are straining!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.1.dami",
+  "text": "Dami finds solid ground!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.1.rosa",
+  "text": "Rosa finds solid ground!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.1.kenji",
+  "text": "Kenji finds solid ground!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.1.aisha",
+  "text": "Aisha finds solid ground!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.1.bjorn",
+  "text": "Bjorn finds solid ground!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.1.priya",
+  "text": "Priya finds solid ground!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.1.marcus",
+  "text": "Marcus finds solid ground!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.1.lena",
+  "text": "Lena finds solid ground!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.2.dami",
+  "text": "Dami moves up a row!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.2.rosa",
+  "text": "Rosa moves up a row!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.2.kenji",
+  "text": "Kenji moves up a row!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.2.aisha",
+  "text": "Aisha moves up a row!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.2.bjorn",
+  "text": "Bjorn moves up a row!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.2.priya",
+  "text": "Priya moves up a row!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.2.marcus",
+  "text": "Marcus moves up a row!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.2.lena",
+  "text": "Lena moves up a row!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.3.dami",
+  "text": "Dami is safe! Up they go!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.3.rosa",
+  "text": "Rosa is safe! Up they go!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.3.kenji",
+  "text": "Kenji is safe! Up they go!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.3.aisha",
+  "text": "Aisha is safe! Up they go!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.3.bjorn",
+  "text": "Bjorn is safe! Up they go!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.3.priya",
+  "text": "Priya is safe! Up they go!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.3.marcus",
+  "text": "Marcus is safe! Up they go!"
+ },
+ {
+  "group": "p2adv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.adv.3.lena",
+  "text": "Lena is safe! Up they go!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.1.dami",
+  "text": "Dami's pillar crumbles! The cable catches them!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.1.rosa",
+  "text": "Rosa's pillar crumbles! The cable catches them!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.1.kenji",
+  "text": "Kenji's pillar crumbles! The cable catches them!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.1.aisha",
+  "text": "Aisha's pillar crumbles! The cable catches them!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.1.bjorn",
+  "text": "Bjorn's pillar crumbles! The cable catches them!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.1.priya",
+  "text": "Priya's pillar crumbles! The cable catches them!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.1.marcus",
+  "text": "Marcus's pillar crumbles! The cable catches them!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.1.lena",
+  "text": "Lena's pillar crumbles! The cable catches them!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.2.dami",
+  "text": "Crumble! Dami stays put!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.2.rosa",
+  "text": "Crumble! Rosa stays put!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.2.kenji",
+  "text": "Crumble! Kenji stays put!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.2.aisha",
+  "text": "Crumble! Aisha stays put!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.2.bjorn",
+  "text": "Crumble! Bjorn stays put!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.2.priya",
+  "text": "Crumble! Priya stays put!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.2.marcus",
+  "text": "Crumble! Marcus stays put!"
+ },
+ {
+  "group": "p2miss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.miss.2.lena",
+  "text": "Crumble! Lena stays put!"
+ },
+ {
+  "group": "p2across",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.across.1.dami",
+  "text": "Dami is ACROSS! Dami has crossed the Hidden Path!"
+ },
+ {
+  "group": "p2across",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.across.1.rosa",
+  "text": "Rosa is ACROSS! Rosa has crossed the Hidden Path!"
+ },
+ {
+  "group": "p2across",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.across.1.kenji",
+  "text": "Kenji is ACROSS! Kenji has crossed the Hidden Path!"
+ },
+ {
+  "group": "p2across",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.across.1.aisha",
+  "text": "Aisha is ACROSS! Aisha has crossed the Hidden Path!"
+ },
+ {
+  "group": "p2across",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.across.1.bjorn",
+  "text": "Bjorn is ACROSS! Bjorn has crossed the Hidden Path!"
+ },
+ {
+  "group": "p2across",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.across.1.priya",
+  "text": "Priya is ACROSS! Priya has crossed the Hidden Path!"
+ },
+ {
+  "group": "p2across",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.across.1.marcus",
+  "text": "Marcus is ACROSS! Marcus has crossed the Hidden Path!"
+ },
+ {
+  "group": "p2across",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.across.1.lena",
+  "text": "Lena is ACROSS! Lena has crossed the Hidden Path!"
+ },
+ {
+  "group": "p2youNext",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.you.next",
+  "text": "And now... your step!"
+ },
+ {
+  "group": "p2youAdv",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.you.adv",
+  "text": "Solid! You're up a row!"
+ },
+ {
+  "group": "p2youMiss",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.you.miss",
+  "text": "It crumbles! Hang on, the cable's got you!"
+ },
+ {
+  "group": "p2youAcross",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.you.across",
+  "text": "YOU'RE ACROSS! What a crossing!"
+ },
+ {
+  "group": "p2results",
+  "who": "co",
+  "hype": false,
+  "key": "p2.results.co.1",
+  "text": "Nobody knows which pillars the others used. Only where they are."
+ },
+ {
+  "group": "p2results",
+  "who": "co",
+  "hype": false,
+  "key": "p2.results.co.2",
+  "text": "Every miss is a clue, but only for the player who made it."
+ },
+ {
+  "group": "p2over",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.over.1",
+  "text": "That's the Hidden Path done! Two players go through to the final, the Marbles Duel!"
+ },
+ {
+  "group": "p2youThrough",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.you.through",
+  "text": "And you're in the final! Game three awaits!"
+ },
+ {
+  "group": "p2youOut",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.you.out",
+  "text": "So close! That's the end of the road for you."
+ },
+ {
+  "group": "p2overCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.over.co.1",
+  "text": "And now the path can be revealed. It was fixed from the very first step, and it never changed."
+ },
+ {
+  "group": "p3intro",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.intro.1",
+  "text": "Welcome to the final! The Marbles Duel! Two players, twenty marbles, and only one champion!"
+ },
+ {
+  "group": "p3intro",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.intro.2",
+  "text": "This is it, the final! Ten marbles each, six rounds, odd or even!"
+ },
+ {
+  "group": "p3introCo",
+  "who": "co",
+  "hype": false,
+  "key": "p3.intro.co.1",
+  "text": "Each pouch is encrypted on-chain, Max. The players can see their own, and nobody in this building sees either."
+ },
+ {
+  "group": "p3introCo",
+  "who": "co",
+  "hype": false,
+  "key": "p3.intro.co.2",
+  "text": "Here's the twist: the hidden count and the call are both sealed. The contract checks odd or even without ever looking."
+ },
+ {
+  "group": "p3youHide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.hide.1",
+  "text": "Your turn to hide! How many marbles go in the vault?"
+ },
+ {
+  "group": "p3youHide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.hide.2",
+  "text": "You're hiding this round. Big or small? Your call!"
+ },
+ {
+  "group": "p3youCall",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.call.1",
+  "text": "Odd or even? Make the call!"
+ },
+ {
+  "group": "p3youCall",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.call.2",
+  "text": "You're calling this round. Read your opponent! Odd or even?"
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.1.dami",
+  "text": "Dami is hiding the marbles this round."
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.1.rosa",
+  "text": "Rosa is hiding the marbles this round."
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.1.kenji",
+  "text": "Kenji is hiding the marbles this round."
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.1.aisha",
+  "text": "Aisha is hiding the marbles this round."
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.1.bjorn",
+  "text": "Bjorn is hiding the marbles this round."
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.1.priya",
+  "text": "Priya is hiding the marbles this round."
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.1.marcus",
+  "text": "Marcus is hiding the marbles this round."
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.1.lena",
+  "text": "Lena is hiding the marbles this round."
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.2.dami",
+  "text": "Dami has the vault. How many will go in?"
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.2.rosa",
+  "text": "Rosa has the vault. How many will go in?"
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.2.kenji",
+  "text": "Kenji has the vault. How many will go in?"
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.2.aisha",
+  "text": "Aisha has the vault. How many will go in?"
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.2.bjorn",
+  "text": "Bjorn has the vault. How many will go in?"
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.2.priya",
+  "text": "Priya has the vault. How many will go in?"
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.2.marcus",
+  "text": "Marcus has the vault. How many will go in?"
+ },
+ {
+  "group": "p3hide",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.hide.2.lena",
+  "text": "Lena has the vault. How many will go in?"
+ },
+ {
+  "group": "p3hideCo",
+  "who": "co",
+  "hype": false,
+  "key": "p3.hide.co.1",
+  "text": "Remember, if the call is right, the caller takes everything in the vault. If it is wrong, the caller pays that many."
+ },
+ {
+  "group": "p3hideCo",
+  "who": "co",
+  "hype": false,
+  "key": "p3.hide.co.2",
+  "text": "Hide a lot and you risk a lot. Hide a little and you win a little."
+ },
+ {
+  "group": "p3last",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.last",
+  "text": "Final round! Everything comes down to this!"
+ },
+ {
+  "group": "p3sealed",
+  "who": "co",
+  "hype": false,
+  "key": "p3.sealed.1",
+  "text": "Both moves are sealed. The contract compares them without ever seeing them."
+ },
+ {
+  "group": "p3sealed",
+  "who": "co",
+  "hype": false,
+  "key": "p3.sealed.2",
+  "text": "Two encrypted inputs, one encrypted answer."
+ },
+ {
+  "group": "p3checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p3.check.co.1",
+  "text": "Right now the chain is working out the parity of a number it cannot read."
+ },
+ {
+  "group": "p3checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p3.check.co.2",
+  "text": "Only one thing comes out of this: right, or wrong. The count stays secret."
+ },
+ {
+  "group": "p3checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p3.check.co.3",
+  "text": "Even the marbles that change hands are moved inside the encryption."
+ },
+ {
+  "group": "p3checkLead",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.check.lead.1",
+  "text": "You could hear a pin drop in here!"
+ },
+ {
+  "group": "p3checkLead",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.check.lead.2",
+  "text": "The tension in the Dome right now!"
+ },
+ {
+  "group": "p3checkLead",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.check.lead.3",
+  "text": "Come on!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.1.dami",
+  "text": "Dami calls it right!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.1.rosa",
+  "text": "Rosa calls it right!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.1.kenji",
+  "text": "Kenji calls it right!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.1.aisha",
+  "text": "Aisha calls it right!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.1.bjorn",
+  "text": "Bjorn calls it right!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.1.priya",
+  "text": "Priya calls it right!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.1.marcus",
+  "text": "Marcus calls it right!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.1.lena",
+  "text": "Lena calls it right!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.2.dami",
+  "text": "Right call from Dami! They take the vault!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.2.rosa",
+  "text": "Right call from Rosa! They take the vault!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.2.kenji",
+  "text": "Right call from Kenji! They take the vault!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.2.aisha",
+  "text": "Right call from Aisha! They take the vault!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.2.bjorn",
+  "text": "Right call from Bjorn! They take the vault!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.2.priya",
+  "text": "Right call from Priya! They take the vault!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.2.marcus",
+  "text": "Right call from Marcus! They take the vault!"
+ },
+ {
+  "group": "p3right",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.right.2.lena",
+  "text": "Right call from Lena! They take the vault!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.1.dami",
+  "text": "Wrong call from Dami!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.1.rosa",
+  "text": "Wrong call from Rosa!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.1.kenji",
+  "text": "Wrong call from Kenji!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.1.aisha",
+  "text": "Wrong call from Aisha!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.1.bjorn",
+  "text": "Wrong call from Bjorn!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.1.priya",
+  "text": "Wrong call from Priya!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.1.marcus",
+  "text": "Wrong call from Marcus!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.1.lena",
+  "text": "Wrong call from Lena!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.2.dami",
+  "text": "Dami guessed wrong, and that's going to cost them!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.2.rosa",
+  "text": "Rosa guessed wrong, and that's going to cost them!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.2.kenji",
+  "text": "Kenji guessed wrong, and that's going to cost them!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.2.aisha",
+  "text": "Aisha guessed wrong, and that's going to cost them!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.2.bjorn",
+  "text": "Bjorn guessed wrong, and that's going to cost them!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.2.priya",
+  "text": "Priya guessed wrong, and that's going to cost them!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.2.marcus",
+  "text": "Marcus guessed wrong, and that's going to cost them!"
+ },
+ {
+  "group": "p3wrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.wrong.2.lena",
+  "text": "Lena guessed wrong, and that's going to cost them!"
+ },
+ {
+  "group": "p3youRight",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.right",
+  "text": "You called it! The vault is yours!"
+ },
+ {
+  "group": "p3youWrong",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.wrong",
+  "text": "Wrong call! You'll have to pay up!"
+ },
+ {
+  "group": "p3youFooled",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.fooled",
+  "text": "They guessed wrong! You keep your marbles and take theirs!"
+ },
+ {
+  "group": "p3youCaught",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.caught",
+  "text": "They read you! Those marbles are gone!"
+ },
+ {
+  "group": "p3results",
+  "who": "co",
+  "hype": false,
+  "key": "p3.results.1",
+  "text": "Only the two finalists know the score. Up here, all we've seen is right or wrong."
+ },
+ {
+  "group": "p3results",
+  "who": "co",
+  "hype": false,
+  "key": "p3.results.2",
+  "text": "Each finalist decrypts their own pouch, privately. The crowd stays in the dark."
+ },
+ {
+  "group": "p3results",
+  "who": "co",
+  "hype": false,
+  "key": "p3.results.3",
+  "text": "Marbles only change hands, so each finalist can work out the other pouch. Nobody else can."
+ },
+ {
+  "group": "p3empty",
+  "who": "co",
+  "hype": false,
+  "key": "p3.empty",
+  "text": "A pouch is empty! The contract checked it, and revealed only that it's over."
+ },
+ {
+  "group": "p3cap",
+  "who": "co",
+  "hype": false,
+  "key": "p3.cap",
+  "text": "Six rounds done. The contract compares both pouches in secret, and reveals only the winner."
+ },
+ {
+  "group": "p3coin",
+  "who": "co",
+  "hype": false,
+  "key": "p3.coin",
+  "text": "Dead level! Ten each! The encrypted coin decides it!"
+ },
+ {
+  "group": "p3champ",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.champ.dami",
+  "text": "Dami is the champion of the Jumble Games!"
+ },
+ {
+  "group": "p3champ",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.champ.rosa",
+  "text": "Rosa is the champion of the Jumble Games!"
+ },
+ {
+  "group": "p3champ",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.champ.kenji",
+  "text": "Kenji is the champion of the Jumble Games!"
+ },
+ {
+  "group": "p3champ",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.champ.aisha",
+  "text": "Aisha is the champion of the Jumble Games!"
+ },
+ {
+  "group": "p3champ",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.champ.bjorn",
+  "text": "Bjorn is the champion of the Jumble Games!"
+ },
+ {
+  "group": "p3champ",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.champ.priya",
+  "text": "Priya is the champion of the Jumble Games!"
+ },
+ {
+  "group": "p3champ",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.champ.marcus",
+  "text": "Marcus is the champion of the Jumble Games!"
+ },
+ {
+  "group": "p3champ",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.champ.lena",
+  "text": "Lena is the champion of the Jumble Games!"
+ },
+ {
+  "group": "p3youChamp",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.champ",
+  "text": "You are the champion of the Jumble Games! What a final!"
+ },
+ {
+  "group": "p3youLose",
+  "who": "lead",
+  "hype": true,
+  "key": "p3.you.lose",
+  "text": "So close! A brilliant final, but not tonight."
+ },
+ {
+  "group": "p3champCo",
+  "who": "co",
+  "hype": false,
+  "key": "p3.champ.co",
+  "text": "And now every secret can be decrypted for the replay. Every floor, every path, every pouch."
  }
 ]

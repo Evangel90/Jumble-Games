@@ -6,7 +6,7 @@ The commentary is a football-style two-person booth:
 
 The voices are **generated** with Kokoro, an open-source text-to-speech model (Apache-2.0), by `tools/audio/make_voice.py`. The demo video's narration is a real person (see the brief). Players can switch the commentary voice off with **V**; captions stay on.
 
-There are 188 lines in total. This file is generated from `app/src/audio/lines.ts`.
+There are 380 lines in total. This file is generated from `app/src/audio/lines.ts`.
 
 | Who | Key | Line |
 |---|---|---|
@@ -157,7 +157,7 @@ There are 188 lines in total. This file is generated from `app/src/audio/lines.t
 | Max | `results.all` | Unbelievable! Nobody fell! Every single one of them survives! |
 | Nia | `results.co.1` | And remember, those open trapdoors stay open. Next round, everyone knows where they are. |
 | Nia | `results.co.2` | The picks were never the secret. The floor is, and most of it is still encrypted. The danger's still out there. |
-| Max | `escalate.1` | Round three! And from now on, the trapdoors come in twice as fast! |
+| Max | `escalate.1` | Round three! From now on, twice as many new trapdoors open up every round! |
 | Max | `held.1.dami` | Dami's on a trapdoor! It's not opening! |
 | Max | `held.1.rosa` | Rosa's on a trapdoor! It's not opening! |
 | Max | `held.1.kenji` | Kenji's on a trapdoor! It's not opening! |
@@ -198,3 +198,195 @@ There are 188 lines in total. This file is generated from `app/src/audio/lines.t
 | Max | `you.through` | And you're through! On to game two! |
 | Max | `you.out` | Heartbreak! That's the end of the road for you tonight. |
 | Nia | `over.co.1` | And the rest of that floor stays encrypted until the tournament is over. Nobody knows how close they came. |
+| Max | `p2.intro.1` | Welcome to game two, the Hidden Path! Four players, five rows of pillars, and a path that nobody can see! |
+| Max | `p2.intro.2` | The floor is gone! In its place, the Hidden Path! Pillars, fog, and one safe way across! |
+| Nia | `p2.intro.co.1` | Each row has three safe pillars side by side, and that band only shifts two columns from row to row. The path itself is encrypted on-chain. |
+| Nia | `p2.intro.co.2` | And here's the twist, Max. Every step is encrypted. We'll see who moves up a row, but never which pillar they used. |
+| Max | `p2.spectate.1` | You're watching this one. Four players, one hidden path! |
+| Max | `p2.choose.1` | Pick your pillar! Choose wisely! |
+| Max | `p2.choose.2` | Out into the fog! Where will they step? |
+| Max | `p2.again.1` | Next round! Back out into the fog! |
+| Max | `p2.again.2` | Here we go again! Pick your pillar! |
+| Nia | `p2.round.co.1` | Remember, a miss tells you where the band isn't. That's information. |
+| Nia | `p2.round.co.2` | Nobody can copy anyone here. Every column is private. |
+| Nia | `p2.round.co.3` | The players only learn from their own steps. Nobody else gives anything away. |
+| Max | `p2.sent.1.dami` | Dami's step is in! |
+| Max | `p2.sent.1.rosa` | Rosa's step is in! |
+| Max | `p2.sent.1.kenji` | Kenji's step is in! |
+| Max | `p2.sent.1.aisha` | Aisha's step is in! |
+| Max | `p2.sent.1.bjorn` | Bjorn's step is in! |
+| Max | `p2.sent.1.priya` | Priya's step is in! |
+| Max | `p2.sent.1.marcus` | Marcus's step is in! |
+| Max | `p2.sent.1.lena` | Lena's step is in! |
+| Max | `p2.sent.2.dami` | Dami has made a move! |
+| Max | `p2.sent.2.rosa` | Rosa has made a move! |
+| Max | `p2.sent.2.kenji` | Kenji has made a move! |
+| Max | `p2.sent.2.aisha` | Aisha has made a move! |
+| Max | `p2.sent.2.bjorn` | Bjorn has made a move! |
+| Max | `p2.sent.2.priya` | Priya has made a move! |
+| Max | `p2.sent.2.marcus` | Marcus has made a move! |
+| Max | `p2.sent.2.lena` | Lena has made a move! |
+| Max | `p2.scan.1.dami` | Dami uses the scan! A private look at one pillar! |
+| Max | `p2.scan.1.rosa` | Rosa uses the scan! A private look at one pillar! |
+| Max | `p2.scan.1.kenji` | Kenji uses the scan! A private look at one pillar! |
+| Max | `p2.scan.1.aisha` | Aisha uses the scan! A private look at one pillar! |
+| Max | `p2.scan.1.bjorn` | Bjorn uses the scan! A private look at one pillar! |
+| Max | `p2.scan.1.priya` | Priya uses the scan! A private look at one pillar! |
+| Max | `p2.scan.1.marcus` | Marcus uses the scan! A private look at one pillar! |
+| Max | `p2.scan.1.lena` | Lena uses the scan! A private look at one pillar! |
+| Max | `p2.you.scan` | You're scanning! Only you will see the answer! |
+| Nia | `p2.scan.safe` | That pillar's safe. And only you know it. |
+| Nia | `p2.scan.bad` | Not that one! Good thing you looked first. |
+| Max | `p2.lock.1` | All the steps are in! Into the fog they go! |
+| Max | `p2.lock.2` | Everyone's committed! Hold your breath! |
+| Nia | `p2.check.co.1` | Right now the contract compares every encrypted column with the encrypted path. It never learns where anyone stepped. |
+| Nia | `p2.check.co.2` | In a moment the network decrypts just four answers. Did each player move up? Yes or no. |
+| Nia | `p2.check.co.3` | The columns stay secret until the very end of the game. |
+| Max | `p2.check.1` | Hold on to your seats! |
+| Max | `p2.check.2` | The pillars are straining! |
+| Max | `p2.adv.1.dami` | Dami finds solid ground! |
+| Max | `p2.adv.1.rosa` | Rosa finds solid ground! |
+| Max | `p2.adv.1.kenji` | Kenji finds solid ground! |
+| Max | `p2.adv.1.aisha` | Aisha finds solid ground! |
+| Max | `p2.adv.1.bjorn` | Bjorn finds solid ground! |
+| Max | `p2.adv.1.priya` | Priya finds solid ground! |
+| Max | `p2.adv.1.marcus` | Marcus finds solid ground! |
+| Max | `p2.adv.1.lena` | Lena finds solid ground! |
+| Max | `p2.adv.2.dami` | Dami moves up a row! |
+| Max | `p2.adv.2.rosa` | Rosa moves up a row! |
+| Max | `p2.adv.2.kenji` | Kenji moves up a row! |
+| Max | `p2.adv.2.aisha` | Aisha moves up a row! |
+| Max | `p2.adv.2.bjorn` | Bjorn moves up a row! |
+| Max | `p2.adv.2.priya` | Priya moves up a row! |
+| Max | `p2.adv.2.marcus` | Marcus moves up a row! |
+| Max | `p2.adv.2.lena` | Lena moves up a row! |
+| Max | `p2.adv.3.dami` | Dami is safe! Up they go! |
+| Max | `p2.adv.3.rosa` | Rosa is safe! Up they go! |
+| Max | `p2.adv.3.kenji` | Kenji is safe! Up they go! |
+| Max | `p2.adv.3.aisha` | Aisha is safe! Up they go! |
+| Max | `p2.adv.3.bjorn` | Bjorn is safe! Up they go! |
+| Max | `p2.adv.3.priya` | Priya is safe! Up they go! |
+| Max | `p2.adv.3.marcus` | Marcus is safe! Up they go! |
+| Max | `p2.adv.3.lena` | Lena is safe! Up they go! |
+| Max | `p2.miss.1.dami` | Dami's pillar crumbles! The cable catches them! |
+| Max | `p2.miss.1.rosa` | Rosa's pillar crumbles! The cable catches them! |
+| Max | `p2.miss.1.kenji` | Kenji's pillar crumbles! The cable catches them! |
+| Max | `p2.miss.1.aisha` | Aisha's pillar crumbles! The cable catches them! |
+| Max | `p2.miss.1.bjorn` | Bjorn's pillar crumbles! The cable catches them! |
+| Max | `p2.miss.1.priya` | Priya's pillar crumbles! The cable catches them! |
+| Max | `p2.miss.1.marcus` | Marcus's pillar crumbles! The cable catches them! |
+| Max | `p2.miss.1.lena` | Lena's pillar crumbles! The cable catches them! |
+| Max | `p2.miss.2.dami` | Crumble! Dami stays put! |
+| Max | `p2.miss.2.rosa` | Crumble! Rosa stays put! |
+| Max | `p2.miss.2.kenji` | Crumble! Kenji stays put! |
+| Max | `p2.miss.2.aisha` | Crumble! Aisha stays put! |
+| Max | `p2.miss.2.bjorn` | Crumble! Bjorn stays put! |
+| Max | `p2.miss.2.priya` | Crumble! Priya stays put! |
+| Max | `p2.miss.2.marcus` | Crumble! Marcus stays put! |
+| Max | `p2.miss.2.lena` | Crumble! Lena stays put! |
+| Max | `p2.across.1.dami` | Dami is ACROSS! Dami has crossed the Hidden Path! |
+| Max | `p2.across.1.rosa` | Rosa is ACROSS! Rosa has crossed the Hidden Path! |
+| Max | `p2.across.1.kenji` | Kenji is ACROSS! Kenji has crossed the Hidden Path! |
+| Max | `p2.across.1.aisha` | Aisha is ACROSS! Aisha has crossed the Hidden Path! |
+| Max | `p2.across.1.bjorn` | Bjorn is ACROSS! Bjorn has crossed the Hidden Path! |
+| Max | `p2.across.1.priya` | Priya is ACROSS! Priya has crossed the Hidden Path! |
+| Max | `p2.across.1.marcus` | Marcus is ACROSS! Marcus has crossed the Hidden Path! |
+| Max | `p2.across.1.lena` | Lena is ACROSS! Lena has crossed the Hidden Path! |
+| Max | `p2.you.next` | And now... your step! |
+| Max | `p2.you.adv` | Solid! You're up a row! |
+| Max | `p2.you.miss` | It crumbles! Hang on, the cable's got you! |
+| Max | `p2.you.across` | YOU'RE ACROSS! What a crossing! |
+| Nia | `p2.results.co.1` | Nobody knows which pillars the others used. Only where they are. |
+| Nia | `p2.results.co.2` | Every miss is a clue, but only for the player who made it. |
+| Max | `p2.over.1` | That's the Hidden Path done! Two players go through to the final, the Marbles Duel! |
+| Max | `p2.you.through` | And you're in the final! Game three awaits! |
+| Max | `p2.you.out` | So close! That's the end of the road for you. |
+| Nia | `p2.over.co.1` | And now the path can be revealed. It was fixed from the very first step, and it never changed. |
+| Max | `p3.intro.1` | Welcome to the final! The Marbles Duel! Two players, twenty marbles, and only one champion! |
+| Max | `p3.intro.2` | This is it, the final! Ten marbles each, six rounds, odd or even! |
+| Nia | `p3.intro.co.1` | Each pouch is encrypted on-chain, Max. The players can see their own, and nobody in this building sees either. |
+| Nia | `p3.intro.co.2` | Here's the twist: the hidden count and the call are both sealed. The contract checks odd or even without ever looking. |
+| Max | `p3.you.hide.1` | Your turn to hide! How many marbles go in the vault? |
+| Max | `p3.you.hide.2` | You're hiding this round. Big or small? Your call! |
+| Max | `p3.you.call.1` | Odd or even? Make the call! |
+| Max | `p3.you.call.2` | You're calling this round. Read your opponent! Odd or even? |
+| Max | `p3.hide.1.dami` | Dami is hiding the marbles this round. |
+| Max | `p3.hide.1.rosa` | Rosa is hiding the marbles this round. |
+| Max | `p3.hide.1.kenji` | Kenji is hiding the marbles this round. |
+| Max | `p3.hide.1.aisha` | Aisha is hiding the marbles this round. |
+| Max | `p3.hide.1.bjorn` | Bjorn is hiding the marbles this round. |
+| Max | `p3.hide.1.priya` | Priya is hiding the marbles this round. |
+| Max | `p3.hide.1.marcus` | Marcus is hiding the marbles this round. |
+| Max | `p3.hide.1.lena` | Lena is hiding the marbles this round. |
+| Max | `p3.hide.2.dami` | Dami has the vault. How many will go in? |
+| Max | `p3.hide.2.rosa` | Rosa has the vault. How many will go in? |
+| Max | `p3.hide.2.kenji` | Kenji has the vault. How many will go in? |
+| Max | `p3.hide.2.aisha` | Aisha has the vault. How many will go in? |
+| Max | `p3.hide.2.bjorn` | Bjorn has the vault. How many will go in? |
+| Max | `p3.hide.2.priya` | Priya has the vault. How many will go in? |
+| Max | `p3.hide.2.marcus` | Marcus has the vault. How many will go in? |
+| Max | `p3.hide.2.lena` | Lena has the vault. How many will go in? |
+| Nia | `p3.hide.co.1` | Remember, if the call is right, the caller takes everything in the vault. If it is wrong, the caller pays that many. |
+| Nia | `p3.hide.co.2` | Hide a lot and you risk a lot. Hide a little and you win a little. |
+| Max | `p3.last` | Final round! Everything comes down to this! |
+| Nia | `p3.sealed.1` | Both moves are sealed. The contract compares them without ever seeing them. |
+| Nia | `p3.sealed.2` | Two encrypted inputs, one encrypted answer. |
+| Nia | `p3.check.co.1` | Right now the chain is working out the parity of a number it cannot read. |
+| Nia | `p3.check.co.2` | Only one thing comes out of this: right, or wrong. The count stays secret. |
+| Nia | `p3.check.co.3` | Even the marbles that change hands are moved inside the encryption. |
+| Max | `p3.check.lead.1` | You could hear a pin drop in here! |
+| Max | `p3.check.lead.2` | The tension in the Dome right now! |
+| Max | `p3.check.lead.3` | Come on! |
+| Max | `p3.right.1.dami` | Dami calls it right! |
+| Max | `p3.right.1.rosa` | Rosa calls it right! |
+| Max | `p3.right.1.kenji` | Kenji calls it right! |
+| Max | `p3.right.1.aisha` | Aisha calls it right! |
+| Max | `p3.right.1.bjorn` | Bjorn calls it right! |
+| Max | `p3.right.1.priya` | Priya calls it right! |
+| Max | `p3.right.1.marcus` | Marcus calls it right! |
+| Max | `p3.right.1.lena` | Lena calls it right! |
+| Max | `p3.right.2.dami` | Right call from Dami! They take the vault! |
+| Max | `p3.right.2.rosa` | Right call from Rosa! They take the vault! |
+| Max | `p3.right.2.kenji` | Right call from Kenji! They take the vault! |
+| Max | `p3.right.2.aisha` | Right call from Aisha! They take the vault! |
+| Max | `p3.right.2.bjorn` | Right call from Bjorn! They take the vault! |
+| Max | `p3.right.2.priya` | Right call from Priya! They take the vault! |
+| Max | `p3.right.2.marcus` | Right call from Marcus! They take the vault! |
+| Max | `p3.right.2.lena` | Right call from Lena! They take the vault! |
+| Max | `p3.wrong.1.dami` | Wrong call from Dami! |
+| Max | `p3.wrong.1.rosa` | Wrong call from Rosa! |
+| Max | `p3.wrong.1.kenji` | Wrong call from Kenji! |
+| Max | `p3.wrong.1.aisha` | Wrong call from Aisha! |
+| Max | `p3.wrong.1.bjorn` | Wrong call from Bjorn! |
+| Max | `p3.wrong.1.priya` | Wrong call from Priya! |
+| Max | `p3.wrong.1.marcus` | Wrong call from Marcus! |
+| Max | `p3.wrong.1.lena` | Wrong call from Lena! |
+| Max | `p3.wrong.2.dami` | Dami guessed wrong, and that's going to cost them! |
+| Max | `p3.wrong.2.rosa` | Rosa guessed wrong, and that's going to cost them! |
+| Max | `p3.wrong.2.kenji` | Kenji guessed wrong, and that's going to cost them! |
+| Max | `p3.wrong.2.aisha` | Aisha guessed wrong, and that's going to cost them! |
+| Max | `p3.wrong.2.bjorn` | Bjorn guessed wrong, and that's going to cost them! |
+| Max | `p3.wrong.2.priya` | Priya guessed wrong, and that's going to cost them! |
+| Max | `p3.wrong.2.marcus` | Marcus guessed wrong, and that's going to cost them! |
+| Max | `p3.wrong.2.lena` | Lena guessed wrong, and that's going to cost them! |
+| Max | `p3.you.right` | You called it! The vault is yours! |
+| Max | `p3.you.wrong` | Wrong call! You'll have to pay up! |
+| Max | `p3.you.fooled` | They guessed wrong! You keep your marbles and take theirs! |
+| Max | `p3.you.caught` | They read you! Those marbles are gone! |
+| Nia | `p3.results.1` | Only the two finalists know the score. Up here, all we've seen is right or wrong. |
+| Nia | `p3.results.2` | Each finalist decrypts their own pouch, privately. The crowd stays in the dark. |
+| Nia | `p3.results.3` | Marbles only change hands, so each finalist can work out the other pouch. Nobody else can. |
+| Nia | `p3.empty` | A pouch is empty! The contract checked it, and revealed only that it's over. |
+| Nia | `p3.cap` | Six rounds done. The contract compares both pouches in secret, and reveals only the winner. |
+| Nia | `p3.coin` | Dead level! Ten each! The encrypted coin decides it! |
+| Max | `p3.champ.dami` | Dami is the champion of the Jumble Games! |
+| Max | `p3.champ.rosa` | Rosa is the champion of the Jumble Games! |
+| Max | `p3.champ.kenji` | Kenji is the champion of the Jumble Games! |
+| Max | `p3.champ.aisha` | Aisha is the champion of the Jumble Games! |
+| Max | `p3.champ.bjorn` | Bjorn is the champion of the Jumble Games! |
+| Max | `p3.champ.priya` | Priya is the champion of the Jumble Games! |
+| Max | `p3.champ.marcus` | Marcus is the champion of the Jumble Games! |
+| Max | `p3.champ.lena` | Lena is the champion of the Jumble Games! |
+| Max | `p3.you.champ` | You are the champion of the Jumble Games! What a final! |
+| Max | `p3.you.lose` | So close! A brilliant final, but not tonight. |
+| Nia | `p3.champ.co` | And now every secret can be decrypted for the replay. Every floor, every path, every pouch. |
