@@ -6,17 +6,17 @@ import { drawGlyph } from '../scene/jumbler/seats'
 import { fx } from './fx'
 import { CAST, ESCALATE_ROUND, ME, TILE_COUNT, useRound } from './trapdoor/round'
 
-const W = 1536
-const H = 576
+export const W = 1536
+export const H = 576
 const HEX = '0123456789abcdef'
 
-function hexLine(n: number, seed: number) {
+export function hexLine(n: number, seed: number) {
   let s = ''
   for (let i = 0; i < n; i++) s += HEX[((Math.floor(Math.abs(Math.sin((seed + i) * 12.9898)) * 43758.5453) % 16) + 16) % 16]
   return s
 }
 
-function glyphRow(ctx: CanvasRenderingContext2D, y: number, size: number, state: (seat: number) => 'dim' | 'lit' | 'out') {
+export function glyphRow(ctx: CanvasRenderingContext2D, y: number, size: number, state: (seat: number) => 'dim' | 'lit' | 'out') {
   const gap = size * 1.35
   const x0 = W / 2 - (gap * 7) / 2 - size / 2
   CAST.forEach((c, s) => {
@@ -46,13 +46,51 @@ function glyphRow(ctx: CanvasRenderingContext2D, y: number, size: number, state:
   })
 }
 
-function title(ctx: CanvasRenderingContext2D, text: string, y: number, px: number, fill: string | CanvasGradient) {
+export function title(ctx: CanvasRenderingContext2D, text: string, y: number, px: number, fill: string | CanvasGradient) {
   ctx.font = `${px}px Anton, "Barlow Condensed", Impact, sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = fill
   ctx.fillText(text, W / 2, y)
 }
+
+export function subtitle(ctx: CanvasRenderingContext2D, text: string, y: number, color = '#9aa3b5', px = 40) {
+  ctx.font = `600 ${px}px "Barlow Condensed", sans-serif`
+  ctx.fillStyle = color
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text.split('').join(String.fromCharCode(8202)), W / 2, y)
+}
+
+export function brandGradient(ctx: CanvasRenderingContext2D) {
+  const grad = ctx.createLinearGradient(W * 0.2, 0, W * 0.8, 0)
+  grad.addColorStop(0, '#ffd34d')
+  grad.addColorStop(0.55, '#ff3d8b')
+  grad.addColorStop(1, '#38e1ff')
+  return grad
+}
+
+/** Scrolling ciphertext under a glitching headline: something exists, nobody can read it. */
+export function cipher(ctx: CanvasRenderingContext2D, time: number, head: string, line: string) {
+  ctx.font = '500 26px ui-monospace, Menlo, monospace'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  for (let r = 0; r < 20; r++) {
+    const seed = Math.floor(time * 6) + r * 97
+    ctx.fillStyle = `rgba(56, 225, 255, ${0.08 + (0.12 * ((r * 7) % 5)) / 5})`
+    ctx.fillText('0x' + hexLine(110, seed), -((time * 40 + r * 31) % 60), r * 29)
+  }
+  const glitch = Math.random() < 0.06 ? (Math.random() - 0.5) * 24 : 0
+  ctx.save()
+  ctx.translate(glitch, 0)
+  ctx.shadowColor = '#38e1ff'
+  ctx.shadowBlur = 40
+  title(ctx, head, H * 0.45, 200, '#bff4ff')
+  ctx.restore()
+  subtitle(ctx, line, H * 0.78, '#7fdcff', 42)
+}
+
+export type LedDraw = (ctx: CanvasRenderingContext2D, time: number) => void
 
 function draw(ctx: CanvasRenderingContext2D, time: number) {
   const st = useRound.getState()
@@ -65,13 +103,7 @@ function draw(ctx: CanvasRenderingContext2D, time: number) {
   grad.addColorStop(0.55, '#ff3d8b')
   grad.addColorStop(1, '#38e1ff')
 
-  const sub = (text: string, y: number, color = '#9aa3b5', px = 40) => {
-    ctx.font = `600 ${px}px "Barlow Condensed", sans-serif`
-    ctx.fillStyle = color
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(text.split('').join(String.fromCharCode(8202)), W / 2, y)
-  }
+  const sub = (text: string, y: number, color = '#9aa3b5', px = 40) => subtitle(ctx, text, y, color, px)
 
   switch (st.phase) {
     case 'loading':
@@ -93,24 +125,7 @@ function draw(ctx: CanvasRenderingContext2D, time: number) {
     }
     case 'stepping':
     case 'blackout': {
-      // Scrolling ciphertext: the floor exists, nobody can read it.
-      ctx.font = '500 26px ui-monospace, Menlo, monospace'
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'top'
-      const rows = 20
-      for (let r = 0; r < rows; r++) {
-        const seed = Math.floor(time * 6) + r * 97
-        ctx.fillStyle = `rgba(56, 225, 255, ${0.08 + 0.12 * ((r * 7) % 5) / 5})`
-        ctx.fillText('0x' + hexLine(110, seed), -((time * 40 + r * 31) % 60), r * 29)
-      }
-      const glitch = Math.random() < 0.06 ? (Math.random() - 0.5) * 24 : 0
-      ctx.save()
-      ctx.translate(glitch, 0)
-      ctx.shadowColor = '#38e1ff'
-      ctx.shadowBlur = 40
-      title(ctx, 'ENCRYPTED', H * 0.45, 200, '#bff4ff')
-      ctx.restore()
-      sub('THE FLOOR IS DECIDED  ·  NOBODY CAN SEE IT', H * 0.78, '#7fdcff', 42)
+      cipher(ctx, time, 'ENCRYPTED', 'THE FLOOR IS DECIDED  ·  NOBODY CAN SEE IT')
       break
     }
     case 'reveal': {
@@ -235,7 +250,12 @@ function usePitCam() {
   return fbo.texture
 }
 
-export function LedWalls() {
+function ctx0(ctx: CanvasRenderingContext2D) {
+  ctx.shadowBlur = 0
+  ctx.globalAlpha = 1
+}
+
+export function LedWalls({ draw: custom }: { draw?: LedDraw }) {
   const last = useRef(0)
   const tex = useLedTexture()
   const feed = usePitCam()
@@ -243,7 +263,8 @@ export function LedWalls() {
     const t = clock.elapsedTime
     if (t - last.current < 1 / 20 || !shared) return
     last.current = t
-    draw(shared.ctx, t)
+    ctx0(shared.ctx)
+    ;(custom ?? draw)(shared.ctx, t)
     tex.needsUpdate = true
   })
   return (

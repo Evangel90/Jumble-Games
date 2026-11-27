@@ -40,7 +40,12 @@ export const trapChance = (round: number) => (round >= ESCALATE_ROUND ? 1 / 4 : 
 export const ADVANCE = 4
 
 const params = new URLSearchParams(window.location.search)
-export const ME = Math.min(7, Math.max(0, Number(params.get('seat') ?? 0)))
+/** Your seat. Practice: ?seat=N (default 0). Online: set from the room before a stage mounts. */
+// eslint-disable-next-line import/no-mutable-exports
+export let ME = Math.min(7, Math.max(0, Number(params.get('seat') ?? 0)))
+export function setMe(seat: number) {
+  ME = seat
+}
 const WAIT_S = Number(params.get('wait') ?? 20)
 const CHOOSE_S = Number(params.get('choose') ?? 30)
 /** Seconds between reveals. Long enough for a commentary line to land. */
@@ -54,7 +59,7 @@ export const SPIN_LAND = 3.6
 const wheelLength = (spins: number) => WHEEL_LEAD + (spins - 1) * SPIN_S + SPIN_LAND + 1.4 + 3.6
 /** Results between rounds: long enough for the booth to finish, then the next round starts. */
 export const RESULTS_S = 13
-const INTRO_S = 17
+const INTRO_S = Number(params.get('intro') ?? 17)
 
 export type Phase = 'loading' | 'intro' | 'choosing' | 'stepping' | 'blackout' | 'reveal' | 'rescue' | 'results'
 export type StepState = 'pending' | 'active' | 'done'
@@ -120,6 +125,19 @@ interface RoundState {
   /** All 3D assets are in; waiting for the player to enter (audio needs a click). */
   loaded: boolean
 
+  // ---- online (Sepolia) ----
+  /** Driven by the chain instead of the simulator. */
+  online: boolean
+  /** Bot seats (online: from the room; practice: everyone but you). */
+  isBot: boolean[]
+  /** Your pick transaction is on its way. */
+  sending: boolean
+  netError: string | null
+  /** Unix seconds when picking closes (online). */
+  deadline: number
+  /** Results are on screen and the next round may open. */
+  settled: boolean
+
   setLoaded: () => void
   ready: () => void
   skipIntro: () => void
@@ -128,7 +146,39 @@ interface RoundState {
   lockIn: () => void
   nextRound: () => void
   replay: () => void
+
+  goOnline: (isBot: boolean[]) => void
+  netOpen: (o: NetOpen) => void
+  netPicked: (seat: number, tile: number) => void
+  netResolved: (tiles: number[]) => void
+  netRevealed: (r: NetReveal) => void
 }
+
+export interface NetOpen {
+  round: number
+  deadline: number
+  alive: boolean[]
+  /** Bots' tiles this round (−1 for humans). */
+  botTiles: number[]
+  holes: number[]
+  /** Humans who already picked (reload mid-round). */
+  picked?: { seat: number; tile: number }[]
+  /** Jump straight in (reload): no walk-out animation. */
+  instant?: boolean
+}
+export interface NetReveal {
+  /** Every seat's tile this round (−1 = not playing). */
+  tiles: number[]
+  fell: boolean[]
+  holes: number[]
+  /** Wheel winners in spin order, if the wheel ran. */
+  rescued: number[] | null
+  /** Game over: these advance. */
+  advancing: number[] | null
+}
+
+/** Online: the pick transaction. Set by the chain driver. */
+export const netHooks: { pick: ((tile: number) => Promise<void>) | null } = { pick: null }
 
 const now = () => performance.now() / 1000
 let generation = 0
@@ -305,7 +355,7 @@ export const useRound = create<RoundState>((set, get) => {
 
   function startReveal() {
     const gen = generation
-    resolve()
+    if (!get().online) resolve()
     const order = get().revealOrder
     const n = order.length
     const youLast = order[n - 1] === ME
@@ -324,6 +374,10 @@ export const useRound = create<RoundState>((set, get) => {
     const nextStanding = SEATS8.map((s) => (survived[s] && inRound[s] ? picks[s] : standing[s]))
     set({ standing: nextStanding })
 
+    if (get().online) {
+      settleOnline()
+      return
+    }
     if (!hold) {
       set({ holes: new Set([...holes, ...fallers.map((s) => picks[s])]) })
       if (survivors.length > ADVANCE) {
@@ -352,6 +406,37 @@ export const useRound = create<RoundState>((set, get) => {
     })
   }
 
+  /** Online settle: the chain already decided everything (holes, wheel, who advances). */
+  function settleOnline() {
+    const gen = generation
+    const { picks, survived, inRound, hold, rescued, netHoles, netAdvancing } = get() as RoundState & Hidden
+    const fallers = SEATS8.filter((s) => inRound[s] && !survived[s])
+    const survivors = SEATS8.filter((s) => inRound[s] && survived[s])
+    const finish = () => {
+      if (netAdvancing) {
+        set({ advancing: netAdvancing, alive: SEATS8.map((s) => netAdvancing.includes(s)), holes: new Set(netHoles) })
+        enter('results')
+      } else {
+        set({ alive: SEATS8.map((s) => survivors.includes(s) || rescued.includes(s)), holes: new Set(netHoles) })
+        enter('results', 5)
+        later(gen, 3.5, () => set({ settled: true }))
+      }
+    }
+    if (!hold) {
+      finish()
+      return
+    }
+    const n = rescued.length
+    enter('rescue', wheelLength(n))
+    for (let i = 0; i < n; i++) later(gen, WHEEL_LEAD + i * SPIN_S + SPIN_LAND, () => set({ spun: i + 1 }))
+    const dropAt = WHEEL_LEAD + (n - 1) * SPIN_S + SPIN_LAND + 1.4
+    later(gen, dropAt, () => {
+      const losers = fallers.filter((s) => !rescued.includes(s))
+      set({ dropped: true, holes: new Set([...get().holes, ...losers.map((s) => picks[s])]) })
+    })
+    later(gen, wheelLength(n), finish)
+  }
+
   function lock() {
     if (get().phase !== 'choosing') return
     clearTimers()
@@ -368,6 +453,12 @@ export const useRound = create<RoundState>((set, get) => {
     phaseLength: 0,
     game: 1,
     loaded: false,
+    online: false,
+    isBot: SEATS8.map((s) => s !== ME),
+    sending: false,
+    netError: null,
+    deadline: 0,
+    settled: false,
     ...freshGame(),
 
     setLoaded() {
@@ -377,11 +468,16 @@ export const useRound = create<RoundState>((set, get) => {
       if (get().phase !== 'loading') return
       const gen = generation
       enter('intro', INTRO_S)
-      later(gen, INTRO_S, () => get().phase === 'intro' && startChoosing())
+      // Online, the chain opens round 1; the intro just plays until it does (or is skipped).
+      if (!get().online) later(gen, INTRO_S, () => get().phase === 'intro' && startChoosing())
     },
     skipIntro() {
       if (get().phase !== 'intro') return
       clearTimers()
+      if (get().online) {
+        set({ phaseLength: 0.01, phaseAt: now() - 1 })
+        return
+      }
       startChoosing()
     },
     setHover(t) {
@@ -390,13 +486,24 @@ export const useRound = create<RoundState>((set, get) => {
     pick(t) {
       const st = get()
       if (st.phase !== 'choosing' || !st.inRound[ME] || st.holes.has(t)) return
-      if (st.botPlan.some((b, s) => st.committed[s] && b === t)) return // a bot is standing there
+      if (st.online && (st.sending || st.picks[ME] >= 0)) return // already sent
+      if (st.botPlan.some((b, s) => st.committed[s] && st.isBot[s] && b === t)) return // a bot is standing there
       const sealed = [...st.sealed]
       sealed[ME] = true
       set({ myPick: t, sealed, bumpedBy: null })
     },
     lockIn() {
-      if (get().inRound[ME] && (get().myPick === null || !get().botsDone)) return
+      const st = get()
+      if (st.online) {
+        if (st.phase !== 'choosing' || !st.inRound[ME] || st.myPick === null || st.sending || st.sealed[ME] && st.picks[ME] >= 0) return
+        const tile = st.myPick
+        set({ sending: true, netError: null })
+        netHooks.pick!(tile)
+          .then(() => set({ sending: false }))
+          .catch((e: Error) => set({ sending: false, netError: get().phase === 'choosing' && get().round === st.round ? e.message : null }))
+        return
+      }
+      if (st.inRound[ME] && (st.myPick === null || !st.botsDone)) return
       lock()
     },
     nextRound() {
@@ -410,8 +517,121 @@ export const useRound = create<RoundState>((set, get) => {
       set({ ...freshGame(), game: get().game + 1 })
       startChoosing()
     },
+
+    // ---- online: the chain driver feeds these ------------------------------------------------
+    goOnline(isBot) {
+      clearTimers()
+      set({ online: true, isBot, ...freshGame(), round: 0 })
+    },
+    netOpen(o) {
+      clearTimers()
+      const gen = generation
+      const prev = get()
+      set({
+        ...freshRoundState(o.alive),
+        round: o.round,
+        alive: o.alive,
+        inRound: [...o.alive],
+        holes: new Set(o.holes),
+        deadline: o.deadline,
+        settled: false,
+        sending: false,
+        netError: null,
+        // Survivors keep standing on their tile between rounds (D27).
+        standing: prev.standing,
+      })
+      const plan = o.botTiles.map((t) => (t >= 0 && t < TILE_COUNT ? t : -1))
+      set({ botPlan: plan })
+      const length = Math.max(3, o.deadline - Date.now() / 1000)
+      enter('choosing', length)
+      const bots = shuffle(SEATS8.filter((s) => plan[s] >= 0 && o.alive[s]))
+      if (!bots.length) set({ botsDone: true })
+      const commit = (s: number, last: boolean) => {
+        const st = get()
+        const committed = [...st.committed]
+        committed[s] = true
+        const sealed = [...st.sealed]
+        sealed[s] = true
+        const bumped = st.myPick === plan[s] && st.picks[ME] < 0
+        set({ committed, sealed, botsDone: last || st.botsDone, ...(bumped ? { myPick: null, bumpedBy: s } : {}) })
+      }
+      bots.forEach((s, k) => {
+        if (o.instant) commit(s, k === bots.length - 1)
+        else later(gen, 1.2 + k * 0.7 + Math.random() * 0.4, () => commit(s, k === bots.length - 1))
+      })
+      for (const p of o.picked ?? []) get().netPicked(p.seat, p.tile)
+    },
+    netPicked(seat, tile) {
+      const st = get()
+      if (st.phase !== 'choosing') return
+      if (seat === ME) {
+        const picks = [...st.picks]
+        picks[ME] = tile
+        const sealed = [...st.sealed]
+        sealed[ME] = true
+        set({ myPick: tile, picks, sealed, sending: false })
+        return
+      }
+      const botPlan = [...st.botPlan]
+      botPlan[seat] = tile
+      const committed = [...st.committed]
+      committed[seat] = true
+      const sealed = [...st.sealed]
+      sealed[seat] = true
+      set({ botPlan, committed, sealed })
+    },
+    netResolved(tiles) {
+      if (get().phase !== 'choosing') return
+      clearTimers()
+      const gen = generation
+      const picks = tiles.map((t, s) => (get().inRound[s] && t < TILE_COUNT ? t : -1))
+      // Everyone's tile is public now; walk anyone who hadn't shown theirs.
+      const botPlan = picks.map((t, s) => (s === ME ? get().botPlan[s] : t))
+      set({
+        picks,
+        botPlan,
+        committed: SEATS8.map((s) => get().inRound[s]),
+        sealed: SEATS8.map(() => true),
+        botsDone: true,
+        ...(get().inRound[ME] && picks[ME] >= 0 ? { myPick: picks[ME] } : {}),
+      })
+      enter('stepping', 2.5)
+      set({
+        chain: [
+          { label: 'Picks in', detail: 'public tile numbers', state: 'done' },
+          { label: 'Verdict computed', detail: 'floor AND picks, encrypted', state: 'done' },
+          { label: 'Zama decrypting the verdict', detail: 'threshold KMS', state: 'active' },
+          { label: 'Finalize on-chain', detail: 'checkSignatures', state: 'pending' },
+        ],
+      })
+      later(gen, 2.5, () => enter('blackout', 25))
+    },
+    netRevealed(r) {
+      const st = get()
+      if (st.phase !== 'stepping' && st.phase !== 'blackout') return
+      clearTimers()
+      const picks = r.tiles.map((t, s) => (st.inRound[s] && t >= 0 && t < TILE_COUNT ? t : -1))
+      const survived = SEATS8.map((s) => st.inRound[s] && !r.fell[s])
+      set({
+        picks,
+        survived,
+        hold: !!r.rescued && r.rescued.length > 0,
+        rescued: r.rescued ?? [],
+        netHoles: r.holes,
+        netAdvancing: r.advancing,
+        chain: st.chain.map((c) => ({ ...c, state: 'done' as const })),
+        ...(st.inRound[ME] && picks[ME] >= 0 ? { myPick: picks[ME] } : {}),
+      } as Partial<RoundState>)
+      startReveal()
+    },
   }
 })
+
+/** Online-only fields the settle step reads. */
+interface Hidden {
+  netHoles: number[]
+  netAdvancing: number[] | null
+}
 
 export const PITCH = 1.25
 export const TILE_SIZE = 1.13

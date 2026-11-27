@@ -1,10 +1,21 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { floorFace, useFace } from '../faces'
+import { hostTalking } from '../shots'
 import { drawGlyph } from '../../scene/jumbler/seats'
+import { useHostActing } from '../hostActing'
 import { useCharacter, type ClipId } from '../../scene/characters/useCharacter'
 import { flash, fx } from '../fx'
 import { CAST, HOST_ID, ME, homeOf, tileAt, tileCenter, useRound } from './round'
+import { usePath } from '../path/path'
+import { useDuel } from '../duel/duel'
+
+/** Game 2 phases mapped onto the host's Game 1 cues. */
+const hostView = (p: { phase: string; revealed: number }) => ({
+  phase: p.phase === 'checking' ? 'blackout' : p.phase,
+  revealed: p.revealed,
+})
 
 const WALK_SPEED = 1.45
 /** Brisk march out to the tiles after the verdict. */
@@ -38,6 +49,7 @@ const HIP = 0.95
 function Contestant({ seat }: { seat: number }) {
   const c = CAST[seat]
   const char = useCharacter(c.id, seat === ME ? 'idle' : 'nervous')
+  useFace(char, () => floorFace(seat))
   const root = useRef<THREE.Group>(null)
   const pivot = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
@@ -281,11 +293,39 @@ function lerpAngle(a: number, b: number, t: number) {
   return a + d * t
 }
 
-export function Host({ position, yaw }: { position: [number, number, number]; yaw: number }) {
+export function Host({
+  position,
+  yaw,
+  phaseSource = 'round',
+  lookAt,
+  pointAt,
+}: {
+  position: [number, number, number]
+  yaw: number
+  /** Which game's director drives the host. */
+  phaseSource?: 'round' | 'path' | 'duel'
+  /** Where the action is (he follows it with his head and shoulders). */
+  lookAt?: () => THREE.Vector3 | null
+  /** Point at this while it returns something. */
+  pointAt?: () => THREE.Vector3 | null
+}) {
   const char = useCharacter(HOST_ID, 'idle')
   const last = useRef('')
+  const talkingRef = useRef(false)
+  const body = useRef<THREE.Group>(null)
+  useHostActing(char.scene, { body, lookAt: lookAt ?? (phaseSource === 'round' ? round1Look : stageCentre), pointAt: pointAt ?? (phaseSource === 'round' ? round1Point : undefined) })
   useFrame(() => {
-    const st = useRound.getState()
+    const st =
+      phaseSource === 'path'
+        ? hostView(usePath.getState())
+        : phaseSource === 'duel'
+          ? hostView({ phase: useDuel.getState().phase, revealed: 0 })
+          : useRound.getState()
+    const talking = hostTalking()
+    if (talking !== talkingRef.current) {
+      talkingRef.current = talking
+      char.setTalking(talking)
+    }
     const key = st.phase + (st.phase === 'reveal' ? st.revealed : '')
     if (key === last.current) return
     last.current = key
@@ -300,9 +340,17 @@ export function Host({ position, yaw }: { position: [number, number, number]; ya
         char.play('button', { restart: true })
         break
       case 'blackout':
-      case 'reveal':
         char.play('nervous')
         break
+      case 'reveal': {
+        // Reacts to each verdict: hands to head for a fall, a fist pump for a survivor.
+        const r = phaseSource === 'round' ? useRound.getState() : null
+        const seat = r && r.revealed > 0 ? r.revealOrder[r.revealed - 1] : -1
+        if (seat < 0) char.play('nervous')
+        else if (!r!.survived[seat] && !r!.hold) char.play('defeated', { restart: true, fade: 0.25 })
+        else char.play('victory', { restart: true, fade: 0.3, timeScale: 1.3 })
+        break
+      }
       case 'rescue':
       case 'results':
         char.play('victory', { restart: true })
@@ -311,9 +359,29 @@ export function Host({ position, yaw }: { position: [number, number, number]; ya
   })
   return (
     <group position={position} rotation-y={yaw}>
-      <primitive object={char.scene} />
+      <group ref={body}>
+        <primitive object={char.scene} />
+      </group>
     </group>
   )
+}
+
+const FLOOR_CENTRE = new THREE.Vector3(0, 0.5, 0)
+const STAGE_CENTRE = new THREE.Vector3(0, 1.1, 0)
+const stageCentre = () => STAGE_CENTRE
+const hostTmp = new THREE.Vector3()
+/** Game 1: the host watches the floor, and the contestant being revealed. */
+function round1Look() {
+  const st = useRound.getState()
+  if (st.phase === 'reveal' && st.revealed > 0) return hostTmp.copy(seatPositions[st.revealOrder[st.revealed - 1]]).setY(1.4)
+  return FLOOR_CENTRE
+}
+/** Game 1: points at each contestant as their verdict lands (first 1.6 s). */
+function round1Point() {
+  const st = useRound.getState()
+  if (st.phase !== 'reveal' || st.revealed === 0) return null
+  if (performance.now() / 1000 - st.revealedAt > 1.6) return null
+  return hostTmp.copy(seatPositions[st.revealOrder[st.revealed - 1]]).setY(1.2)
 }
 
 export function Contestants() {

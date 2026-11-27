@@ -1,110 +1,135 @@
-import { useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
-import * as THREE from 'three'
+import { LENS, dolly, useBroadcastCamera } from './broadcast'
 import { fx } from './fx'
 import { seatPositions } from './trapdoor/Cast'
 import { ME, tileCenter, useRound } from './trapdoor/round'
+import { crowdShot, hostShot, hostTalking, lineShot } from './shots'
+import * as THREE from 'three'
 
-/** Broadcast-style camera: one framing per phase, eased, with a little hand-held drift. */
+/** Where the host stands in Game 1 (TrapdoorStage places him there). */
+export const HOST_AT: [number, number, number] = [-7.4, 0, 3.4]
+export const HOST_YAW = 0.75
+export const HOST_STAND = 1.2
+const tmpFrom = new THREE.Vector3()
+const tmpTo = new THREE.Vector3()
+
+export { LENS }
+
+/**
+ * Game 1 on the shared broadcast rig. Shot vocabulary: WIDE (the floor from the front, high),
+ * BEHIND YOU, PUSH-IN (on you in the blackout), TRAPDOOR (above an open trapdoor, cut to),
+ * RESCUE (the floor and the wheel).
+ */
 export function CameraRig() {
-  const camera = useThree((s) => s.camera)
-  const look = useRef(new THREE.Vector3(0, 1, 0))
-  const want = useMemo(() => ({ pos: new THREE.Vector3(), at: new THREE.Vector3() }), [])
-
-  useFrame(({ clock }, dtRaw) => {
-    const dt = Math.min(dtRaw, 0.1)
-    const t = clock.elapsedTime
+  useBroadcastCamera((shot, t) => {
     const st = useRound.getState()
     const me = seatPositions[ME]
-    let rate = 1.4
-
+    const wide = (key = 'wide') => {
+      shot.key = key
+      shot.pos.set(0, 11.5, 14.5)
+      shot.at.set(0, 0, 0.6)
+    }
     switch (st.phase) {
       case 'loading':
+        shot.key = 'loading'
+        shot.pos.set(Math.sin(-0.9 + t * 0.02) * 19, 8.5, Math.cos(-0.9 + t * 0.02) * 19)
+        shot.at.set(0, 2.2, 0)
+        shot.smooth = 0.2
+        break
       case 'intro': {
-        // Slow crane around the dome.
-        // While loading, hold a slow idle orbit; the intro crane starts when you enter.
-        const k = st.phase === 'loading' ? 0 : Math.min(fx.t, 9)
-        const a = -0.9 + k * 0.16 + (st.phase === 'loading' ? t * 0.02 : 0)
-        want.pos.set(Math.sin(a) * 19, 8.5 - k * 0.35, Math.cos(a) * 19)
-        want.at.set(0, 2.2, 0)
-        rate = st.phase === 'loading' ? 50 : 0.9
+        // Establishing crane → the host's welcome to camera (while Max talks) → the crane
+        // finishes → a slow track along the players.
+        if (fx.t > 1.6 && fx.t < 10 && hostTalking()) hostShot(shot, HOST_AT, HOST_YAW, HOST_STAND)
+        else if (fx.t < 11) {
+          const e = dolly(fx.t, 11)
+          const a = -0.9 + 1.4 * e
+          shot.key = 'intro'
+          shot.pos.set(Math.sin(a) * 19, 8.5 - 3 * e, Math.cos(a) * 19)
+          shot.at.set(0, 2.2 - 1.2 * e, 0)
+          shot.smooth = 0.6
+          shot.cut = fx.t > 1.6 // back from the host: a cut, not a swing
+        } else {
+          // Meet the players: a slow track along the ledge.
+          const xs = seatPositions.map((p) => p.x)
+          const z = seatPositions.reduce((m, p) => m + p.z, 0) / seatPositions.length
+          lineShot(shot, tmpFrom.set(Math.min(...xs), 0, z), tmpTo.set(Math.max(...xs), 0, z), dolly(fx.t - 11, 6), 3.6)
+        }
         break
       }
       case 'choosing':
-        want.pos.set(Math.sin(t * 0.07) * 1.2, 11.5, 14.5)
-        want.at.set(0, 0, 0.6)
+        wide()
         break
       case 'stepping':
       case 'blackout':
         if (!st.inRound[ME]) {
-          // You're out: watch the remaining players wait in the dark.
-          want.pos.set(Math.sin(t * 0.05) * 2, 7.5, 11.5)
-          want.at.set(0, 0.4, 0)
-          rate = 0.8
-          break
+          // You're out: the floor, wide, while the others wait in the dark.
+          const e = dolly(fx.t, 14)
+          shot.key = 'wide-dark'
+          shot.pos.set(0, 8.5 - 1.5 * e, 12.5 - 1.5 * e)
+          shot.at.set(0, 0.4, 0)
+          shot.smooth = 1.2
+        } else if (st.phase === 'blackout') {
+          // A slow push-in on you: the only thing you know.
+          const e = dolly(fx.t, 18)
+          shot.key = 'push-you'
+          shot.pos.set(me.x + 0.6, 2.4 + 3.6 * (1 - e), me.z + 3.2 + 4.5 * (1 - e))
+          shot.at.set(me.x, 1.25, me.z)
+          shot.smooth = 1.2
+        } else {
+          shot.key = 'behind-you'
+          shot.pos.set(me.x * 0.5, 7.5, me.z + 9)
+          shot.at.set(me.x * 0.6, 0.8, me.z - 1)
         }
-        if (st.phase === 'blackout') {
-          // Slow push-in on your own Jumbler: the only thing you know.
-          const k = Math.min(1, fx.t / 18)
-          want.pos.set(me.x + 0.6 * Math.sin(t * 0.2), 2.4 + 3.6 * (1 - k), me.z + 3.2 + 4.5 * (1 - k))
-          want.at.set(me.x, 1.25, me.z)
-          rate = 0.8
-          break
-        }
-        want.pos.set(me.x * 0.5, 7.5, me.z + 9)
-        want.at.set(me.x * 0.6, 0.8, me.z - 1)
         break
       case 'reveal': {
         const seat = st.revealed > 0 ? st.revealOrder[st.revealed - 1] : -1
         const since = performance.now() / 1000 - st.revealedAt
         const fell = seat >= 0 && !st.survived[seat] && !st.hold // held fallers don't drop yet
-        // A faller: hold above their open trapdoor and look down the well as they drop.
-        // Yours we stay on; others get ~2 s before we pull back wide.
-        if (fell && (seat === ME || since < 2.1)) {
+        if (fell && (seat === ME || since < 2.4)) {
+          // Cut to above the open trapdoor and look down the well as they drop.
           const [tx, , tz] = tileCenter(st.picks[seat])
           const body = seatPositions[seat]
-          want.pos.set(tx + 0.35, 4.4, tz + 1.5)
-          want.at.set(tx, Math.max(body.y, -12) - 0.5, tz - 0.15)
-          rate = 5
+          shot.key = `trapdoor-${seat}-${st.round}`
+          shot.cut = true
+          shot.pos.set(tx + 0.35, 4.4, tz + 1.5)
+          shot.at.set(tx, Math.max(body.y, -12) - 0.5, tz - 0.15)
+          shot.smooth = 0.35
         } else if (seat === ME) {
-          want.pos.set(me.x + 0.4, 1.9, me.z + 3)
-          want.at.set(me.x, 1.35, me.z)
-          rate = 2.2
+          shot.key = `you-${st.round}`
+          shot.cut = true
+          shot.pos.set(me.x + 0.4, 1.9, me.z + 3)
+          shot.at.set(me.x, 1.35, me.z)
         } else if (st.revealed === 0) {
           // The walk-out: everyone marching onto the floor.
-          want.pos.set(0, 6.8, 13)
-          want.at.set(0, 0.6, -0.5)
-          rate = 1.6
+          shot.key = 'walkout'
+          shot.pos.set(0, 6.8, 13)
+          shot.at.set(0, 0.6, -0.5)
         } else {
-          want.pos.set(0, 9.5, 12.5)
-          want.at.set(0, -0.5, -0.5)
-          rate = 2.5
+          shot.key = 'floor'
+          shot.pos.set(0, 9.5, 12.5)
+          shot.at.set(0, -0.5, -0.5)
         }
         break
       }
       case 'rescue':
-        // Wide on the floor: the held players on their red trapdoors, the wheel on screen.
-        want.pos.set(0.8, 8, 11.5)
-        want.at.set(0, 0, -0.3)
-        rate = 1.4
+        shot.key = 'rescue'
+        shot.pos.set(0.8, 8, 11.5)
+        shot.at.set(0, 0, -0.3)
         break
       case 'results': {
-        const a = fx.t * 0.05
-        want.pos.set(Math.sin(a) * 6, 6.5, 12.5)
-        want.at.set(0, 1, -0.5)
-        rate = 0.7
+        if (fx.t < 2.8) {
+          // The crowd's reaction first.
+          crowdShot(shot, Math.PI * 0.82, t)
+          break
+        }
+        shot.cut = true // straight back from the stands, no swing across the bowl
+        const a = 0.5 * dolly(fx.t - 2.8, 12)
+        shot.key = 'results'
+        shot.pos.set(Math.sin(a) * 6, 6.5, 12.5)
+        shot.at.set(0, 1, -0.5)
+        shot.smooth = 1.4
         break
       }
     }
-
-    const k = 1 - Math.exp(-dt * rate)
-    camera.position.lerp(want.pos, k)
-    look.current.lerp(want.at, k)
-    // Hand-held drift, stronger when it's tense.
-    const shake = 0.015 + 0.03 * (1 - fx.light)
-    camera.position.x += Math.sin(t * 1.3) * shake
-    camera.position.y += Math.sin(t * 1.7 + 1) * shake
-    camera.lookAt(look.current)
   })
   return null
 }

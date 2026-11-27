@@ -4,11 +4,14 @@ import { Environment, Lightformer, SpotLight } from '@react-three/drei'
 import { Bloom, EffectComposer, Noise, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { preloadCharacters } from '../scene/characters/useCharacter'
-import { CameraRig } from './CameraRig'
+import { CameraRig, HOST_AT, HOST_STAND, HOST_YAW, LENS } from './CameraRig'
 import { Dome } from './Dome'
 import { FxDriver, fx } from './fx'
 import { Hud } from './Hud'
+import { OnAir } from './OnAir'
 import { ShowRunner } from '../audio/ShowRunner'
+import { score } from '../audio/score'
+import { useShow } from './show'
 import { Contestants, Host, seatPositions } from './trapdoor/Cast'
 import { HostPodium, TrapdoorFloor } from './trapdoor/Floor'
 import { CAST, COLS, HOST_ID, LEDGE_Z, ME, PITCH, ROWS, useRound } from './trapdoor/round'
@@ -17,7 +20,6 @@ import './stage.css'
 
 preloadCharacters([...CAST.map((c) => c.id), HOST_ID])
 
-const HOST_AT: [number, number, number] = [-7.4, 0, 3.4]
 
 /** Arena deck around the pit, with a rectangular hole for the shaft. */
 function ArenaFloor() {
@@ -122,8 +124,12 @@ function HostLight() {
 function Ready() {
   const setLoaded = useRound((s) => s.setLoaded)
   useEffect(() => {
-    // One frame after everything mounted; the player then clicks "Enter" (starts audio).
-    const id = requestAnimationFrame(() => setLoaded())
+    // One frame after everything mounted; the player then clicks "Enter" (starts audio),
+    // unless they came from the menus with audio already running.
+    const id = requestAnimationFrame(() => {
+      setLoaded()
+      if (useShow.getState().carriedOver && score.started) useRound.getState().ready()
+    })
     return () => cancelAnimationFrame(id)
   }, [setLoaded])
   return null
@@ -135,7 +141,7 @@ export function TrapdoorStage() {
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
         dpr={[1, 1.75]}
-        camera={{ position: [0, 9, 19], fov: 38, near: 0.1, far: 200 }}
+        camera={{ position: [0, 9, 19], fov: LENS, near: 0.1, far: 200 }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
         onPointerMissed={() => useRound.getState().setHover(null)}
       >
@@ -157,7 +163,7 @@ export function TrapdoorStage() {
         <DarkWash />
         <Suspense fallback={null}>
           <Contestants />
-          <Host position={[HOST_AT[0], 1.2, HOST_AT[2]]} yaw={0.75} />
+          <Host position={[HOST_AT[0], HOST_STAND, HOST_AT[2]]} yaw={HOST_YAW} />
           <Ready />
         </Suspense>
         <EffectComposer multisampling={0}>
@@ -167,6 +173,7 @@ export function TrapdoorStage() {
         </EffectComposer>
       </Canvas>
       <Hud />
+      <OnAir />
       <ShowRunner />
     </div>
   )

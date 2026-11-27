@@ -97,7 +97,8 @@ function Tile({ index }: { index: number }) {
       st.phase === 'choosing' &&
       st.inRound[ME] &&
       !st.holes.has(index) &&
-      !st.botPlan.some((b, s) => st.committed[s] && b === index)
+      !(st.online && (st.sending || st.picks[ME] >= 0)) &&
+      !st.botPlan.some((b, s) => st.committed[s] && st.isBot[s] && s !== ME && b === index)
     )
   }
 
