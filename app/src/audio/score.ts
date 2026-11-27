@@ -62,6 +62,8 @@ class Score {
   private sweep!: Tone.Synth
   private snare!: Tone.NoiseSynth
   private blip!: Tone.Synth
+  private hands!: Tone.NoiseSynth
+  private handsGain!: Tone.Gain
 
   async start() {
     if (this.started) return
@@ -167,6 +169,11 @@ class Score {
     this.blip = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.001, decay: 0.06, sustain: 0, release: 0.03 } })
       .connect(this.master)
     this.blip.volume.value = -20
+    // Applause: thousands of hands = many short, bright noise bursts, slightly roomy.
+    this.handsGain = new Tone.Gain(0).connect(this.master)
+    this.hands = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.03, sustain: 0 } })
+    this.hands.chain(new Tone.Filter(1400, 'highpass'), new Tone.Filter(6500, 'lowpass'), new Tone.Reverb({ decay: 1.6, wet: 0.35 }), this.handsGain)
+    this.hands.volume.value = -14
 
     transport.start()
   }
@@ -295,6 +302,23 @@ class Score {
     this.crowdGain.gain.cancelScheduledValues(t)
     this.crowdGain.gain.rampTo(0.45, 0.1)
     this.crowdGain.gain.rampTo(0.12, 1.4, t + 0.3)
+  }
+
+  /** A burst of applause from the stands that swells and thins out over `seconds`. */
+  applause(seconds: number, strength = 1) {
+    if (!this.started) return
+    const t0 = at(this.hands)
+    this.handsGain.gain.cancelScheduledValues(t0)
+    this.handsGain.gain.setValueAtTime(this.handsGain.gain.value, t0)
+    this.handsGain.gain.linearRampToValueAtTime(0.55 * strength, t0 + 0.4)
+    this.handsGain.gain.linearRampToValueAtTime(0.0001, t0 + seconds)
+    let t = t0
+    while (t < t0 + seconds) {
+      const k = (t - t0) / seconds
+      this.hands.triggerAttackRelease('64n', t, 0.35 + Math.random() * 0.65 * (1 - k * 0.6))
+      t += 0.012 + Math.random() * (0.03 + 0.05 * k)
+    }
+    lastAt.set(this.hands, t)
   }
 
   drumroll(seconds: number) {

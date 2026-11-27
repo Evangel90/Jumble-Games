@@ -61,3 +61,65 @@ export function FxDriver() {
   })
   return null
 }
+
+// ---- the crowd's reactions ------------------------------------------------------------------
+/**
+ * The audience reacts to what just happened. A reaction is a pulse (start time + strength) that
+ * the crowd shader turns into a pose with per-person delays, so it ripples through the stands
+ * instead of moving in lockstep. `tense` is different: a held level (0 clears it).
+ *
+ *   cheer     arms up, jumping            (someone survives / advances / guesses right)
+ *   gasp      hands to head or mouth      (a fall, a miss)
+ *   murmur    turning to neighbours       (the buzz after a gasp)
+ *   applause  clapping at chest height    (round results)
+ *   wave      a wave travelling round the bowl (intro, finale)
+ *   ovation   everyone up, arms high      (wheel rescue, champion)
+ *   tense     still, leaning in, hands clasped (countdown, encrypted waits)
+ */
+export type CrowdKind = 'cheer' | 'gasp' | 'murmur' | 'applause' | 'wave' | 'ovation' | 'tense'
+type Pulse = { at: number; s: number }
+export const crowd: Record<Exclude<CrowdKind, 'tense'>, Pulse> & { tense: number; tenseLevel: number } = {
+  cheer: { at: -99, s: 0 },
+  gasp: { at: -99, s: 0 },
+  murmur: { at: -99, s: 0 },
+  applause: { at: -99, s: 0 },
+  wave: { at: -99, s: 0 },
+  ovation: { at: -99, s: 0 },
+  /** Target level for `tense`, 0..1. */
+  tense: 0,
+  /** Eased level the shader reads. */
+  tenseLevel: 0,
+}
+/** Seconds, on the same clock the crowd shader uses. */
+export const crowdClock = () => performance.now() / 1000
+
+/** How long each pulse holds, then fades (seconds). The wave holds for two laps of the bowl. */
+export const CROWD_DUR: Record<Exclude<CrowdKind, 'tense'>, { hold: number; decay: number }> = {
+  cheer: { hold: 2.4, decay: 1.2 },
+  gasp: { hold: 1.1, decay: 1.0 },
+  murmur: { hold: 3.2, decay: 1.6 },
+  applause: { hold: 3.6, decay: 1.4 },
+  wave: { hold: 9.5, decay: 0.8 },
+  ovation: { hold: 5.5, decay: 2.0 },
+}
+const ATTACK = 0.35
+
+export function crowdReact(kind: CrowdKind, strength = 1) {
+  if (kind === 'tense') {
+    crowd.tense = Math.max(0, Math.min(1, strength))
+    return
+  }
+  const p = crowd[kind]
+  const t = crowdClock()
+  const since = t - p.at
+  if (since < CROWD_DUR[kind].hold) {
+    // Already going: keep it up (and stronger if asked), without restarting the rise.
+    p.s = Math.max(p.s, strength)
+    if (kind !== 'wave') p.at = t - ATTACK
+  } else {
+    p.at = t
+    p.s = strength
+  }
+  // Big positive moments release the tension at once.
+  if (kind === 'cheer' || kind === 'ovation' || kind === 'applause') crowd.tense = 0
+}
