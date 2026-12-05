@@ -56,8 +56,8 @@ contract TrapdoorFloor is ZamaEthereumConfig, RevealQueue, IGameModule {
 
     ITournament public immutable tournament;
     uint64 public immutable roundSeconds;
-    /// @notice Extra seconds on a stage's first round.
-    uint64 public constant FIRST_ROUND_GRACE = 45;
+    /// @notice Extra seconds on a stage's first round (browsers are loading the stage and playing its intro).
+    uint64 public constant FIRST_ROUND_GRACE = 15;
 
     mapping(uint256 roomId => Game) internal _games;
 

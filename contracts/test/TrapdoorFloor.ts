@@ -399,7 +399,7 @@ describe("Tournament + TrapdoorFloor (mock)", function () {
     await mined(floor.connect(alice).pick(roomId, freeTile(g)));
     await expect(floor.connect(carol).advance(roomId)).to.be.revertedWithCustomError(floor, "DeadlineNotPassed");
 
-    await time.increase(ROUND_SECONDS + 46);
+    await time.increase(ROUND_SECONDS + Number(await floor.FIRST_ROUND_GRACE()) + 1);
     await expect(floor.connect(bob).pick(roomId, freeTile(g))).to.be.revertedWithCustomError(floor, "PickingClosed");
 
     const tx = floor.connect(carol).advance(roomId);

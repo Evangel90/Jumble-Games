@@ -62,8 +62,9 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
 
     ITournament public immutable tournament;
     uint64 public immutable roundSeconds;
-    /// @notice Extra seconds on a stage's first round.
-    uint64 public constant FIRST_ROUND_GRACE = 45;
+    /// @notice Extra seconds on a stage's first round (it opens under Game 1's last reveal, the set change
+    ///         and this stage's intro).
+    uint64 public constant FIRST_ROUND_GRACE = 60;
 
     mapping(uint256 roomId => Game) internal _games;
 

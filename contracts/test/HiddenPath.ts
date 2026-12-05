@@ -263,7 +263,7 @@ describe("HiddenPath (Game 2, mock)", function () {
   it("deadline: steps close, advance() draws a random column for the missing human; not before", async function () {
     const { roomId } = await practice();
     await expect(path.connect(carol).advance(roomId)).to.be.revertedWithCustomError(path, "DeadlineNotPassed");
-    await time.increase(ROUND_SECONDS + 46);
+    await time.increase(ROUND_SECONDS + Number(await path.FIRST_ROUND_GRACE()) + 1);
     const e = await encCol(alice, 3);
     await expect(path.connect(alice).step(roomId, e.handles[0], e.inputProof)).to.be.revertedWithCustomError(
       path,
