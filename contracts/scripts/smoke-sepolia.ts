@@ -6,18 +6,17 @@
  * Env (optional):
  *   SMOKE_GAMES   comma list of sections to run, in order (default "1,3,2")
  *                 1 = createPracticeRoom(1), play Game 1 until it ends (or until the deployer falls and the
- *                     bots-only rounds resolve), 3 = one Marbles Duel round, 2 = one Hidden Path round.
+ *                     bots-only rounds resolve), 3 = one Cover Duel round, 2 = one Hidden Path round.
  *   SMOKE_BUDGET_ETH  stop when this much ETH has been spent (default 0.02)
  *
  * Every step logs send->mined, mined->decrypt-ready, finalize time and gas.
  */
 import { ethers, fhevm } from "hardhat";
-import { FhevmType } from "@fhevm/hardhat-plugin";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { BaseContract, ContractTransactionResponse, LogDescription, TransactionReceipt } from "ethers";
-import type { HiddenPath, MarblesDuel, Tournament, TrapdoorFloor } from "../types";
-import { HiddenPath__factory, MarblesDuel__factory, Tournament__factory, TrapdoorFloor__factory } from "../types";
+import type { CoverDuel, HiddenPath, Tournament, TrapdoorFloor } from "../types";
+import { CoverDuel__factory, HiddenPath__factory, Tournament__factory, TrapdoorFloor__factory } from "../types";
 import { assertRealNetwork, fees, log, paid, publicDecryptWithRetry, sec, sleep, waitReceipt } from "./lib/sepolia";
 
 const GAMES = (process.env.SMOKE_GAMES ?? "1,3,2").split(",").map((s) => Number(s.trim()));
@@ -25,7 +24,15 @@ const BUDGET = ethers.parseEther(process.env.SMOKE_BUDGET_ETH ?? "0.02");
 const DEPLOYER_SEAT = 0;
 const MAX_STEPS = 40;
 
-type Row = { label: string; sendToMined?: number; gas?: bigint; decryptReady?: number; tries?: number; finalize?: number; finGas?: bigint };
+type Row = {
+  label: string;
+  sendToMined?: number;
+  gas?: bigint;
+  decryptReady?: number;
+  tries?: number;
+  finalize?: number;
+  finGas?: bigint;
+};
 const rows: Row[] = [];
 let spent = 0n;
 
@@ -75,7 +82,7 @@ async function at<T>(block: number, read: (o: { blockTag: number }) => Promise<T
   }
 }
 
-type RevealModule = TrapdoorFloor | HiddenPath | MarblesDuel;
+type RevealModule = TrapdoorFloor | HiddenPath | CoverDuel;
 
 /**
  * The public-decryption leg: handles from the RevealQueued event in `rc` -> relayer publicDecrypt -> finalize.
@@ -144,13 +151,16 @@ async function game1(t: Tournament, floor: TrapdoorFloor, me: string) {
       throw new Error("Revealing but last receipt queued nothing");
     }
     // Picking. The deployer is the only human; if it fell, bots-only rounds resolve inside finalize.
-    if (((alive >> DEPLOYER_SEAT) & 1) === 0) throw new Error("Picking while deployer is out (bots should auto-resolve)");
+    if (((alive >> DEPLOYER_SEAT) & 1) === 0)
+      throw new Error("Picking while deployer is out (bots should auto-resolve)");
     const holes = Number(g.holes);
     const botTiles = Number(g.botTiles);
     const free = [...Array(32).keys()].filter((i) => (((holes | botTiles) >>> i) & 1) === 0);
     const tile = free[Math.floor(Math.random() * free.length)];
     const round = Number(g.round);
-    log(`G1 round ${round}: alive ${bits(alive)}, holes ${holes.toString(2).padStart(32, "0")}, bot tiles ${g.tiles.filter((_, i) => i !== DEPLOYER_SEAT && (alive >> i) & 1).join(",")}; picking ${tile}`);
+    log(
+      `G1 round ${round}: alive ${bits(alive)}, holes ${holes.toString(2).padStart(32, "0")}, bot tiles ${g.tiles.filter((_, i) => i !== DEPLOYER_SEAT && (alive >> i) & 1).join(",")}; picking ${tile}`,
+    );
 
     const row: Row = { label: `G1 r${round} pick (resolve + queue)` };
     let picked;
@@ -158,7 +168,9 @@ async function game1(t: Tournament, floor: TrapdoorFloor, me: string) {
       picked = await send(`pick(${roomId}, ${tile})`, async () => floor.pick(roomId, tile, await fees()));
     } catch (e) {
       if (e instanceof BudgetExceeded) throw e;
-      log(`  pick failed (${(e as Error).message.split("\n")[0].slice(0, 120)}); falling back to advance() after the deadline`);
+      log(
+        `  pick failed (${(e as Error).message.split("\n")[0].slice(0, 120)}); falling back to advance() after the deadline`,
+      );
       await waitPast(await t.deadlineOf(roomId));
       row.label = `G1 r${round} advance (auto-pick + resolve)`;
       picked = await send(`advance(${roomId})`, async () => floor.advance(roomId, await fees()));
@@ -176,10 +188,13 @@ async function game1(t: Tournament, floor: TrapdoorFloor, me: string) {
       for (const e of events(floor, frc, "RoundRevealed")) {
         log(`  round ${e.args.round}: fell ${bits(Number(e.args.fell))}, survivors ${bits(Number(e.args.survivors))}`);
       }
-      for (const e of events(floor, frc, "WheelSpun")) log(`  wheel: fallers ${bits(Number(e.args.fallers))} -> winners ${[...e.args.winners].join(",")}`);
+      for (const e of events(floor, frc, "WheelSpun"))
+        log(`  wheel: fallers ${bits(Number(e.args.fallers))} -> winners ${[...e.args.winners].join(",")}`);
       for (const e of events(floor, frc, "GameOver")) log(`  GameOver: advancing ${bits(Number(e.args.advancing))}`);
-      for (const e of events(t, frc, "StageStarted")) log(`  Tournament StageStarted stage ${e.args.stage} alive ${bits(Number(e.args.alive))}`);
-      for (const e of events(t, frc, "TournamentFinished")) log(`  TournamentFinished winners ${bits(Number(e.args.winners))}`);
+      for (const e of events(t, frc, "StageStarted"))
+        log(`  Tournament StageStarted stage ${e.args.stage} alive ${bits(Number(e.args.alive))}`);
+      for (const e of events(t, frc, "TournamentFinished"))
+        log(`  TournamentFinished winners ${bits(Number(e.args.winners))}`);
       rc = frc;
       // A bots-only round was opened and resolved in this finalize: its reveal is queued in the same receipt.
       const requeued = events(floor, frc, "RevealQueued").length > 0;
@@ -194,55 +209,32 @@ async function game1(t: Tournament, floor: TrapdoorFloor, me: string) {
 
 // ------------------------------------------------------------------ Game 3
 
-async function game3(t: Tournament, duel: MarblesDuel, me: string) {
-  log("=== Game 3: Marbles Duel, practice room (you vs 1 bot), one round ===");
+async function game3(t: Tournament, duel: CoverDuel, me: string) {
+  log("=== Game 3: Cover Duel, practice room (you vs 1 bot), one round ===");
   const created = await newPracticeRoom(t, 3);
   const roomId = created.roomId;
-  const startRow: Row = { label: "G3 createPracticeRoom(3) (coin queued)", sendToMined: created.ms, gas: created.rc.gasUsed };
-  rows.push(startRow);
-  const coinRc = await revealAndFinalize(duel, roomId, created.rc, startRow);
-  if (!coinRc) throw new Error("no coin reveal queued");
-  for (const e of events(duel, coinRc, "CoinFlipped")) log(`  first hider seat ${e.args.firstHiderSeat}`);
+  rows.push({ label: "G3 createPracticeRoom(3) (round 1 open)", sendToMined: created.ms, gas: created.rc.gasUsed });
 
-  const g = await at(coinRc.blockNumber, (o) => duel.getGame(roomId, o));
-  const hider = Number(g.hiderSeat);
-  log(`G3 round ${g.round}: hider seat ${hider}, guesser seat ${g.guesserSeat}`);
   const duelAddr = await duel.getAddress();
-  const row: Row = { label: "" };
+  const [hide, shot] = [1, 2];
   const tEnc = Date.now();
-  let sent;
-  if (hider === DEPLOYER_SEAT) {
-    const amount = 3;
-    const enc = await fhevm.createEncryptedInput(duelAddr, me).add8(amount).encrypt();
-    log(`  encrypt(euint8 ${amount}) in ${sec(Date.now() - tEnc)}`);
-    row.label = "G3 hide (encrypted euint8) -> resolve";
-    sent = await send(`hide(${roomId}, enc ${amount})`, async () => duel.hide(roomId, enc.handles[0], enc.inputProof, await fees()));
-  } else {
-    const odd = true;
-    const enc = await fhevm.createEncryptedInput(duelAddr, me).addBool(odd).encrypt();
-    log(`  encrypt(ebool ${odd}) in ${sec(Date.now() - tEnc)}`);
-    row.label = "G3 guess (encrypted ebool) -> resolve";
-    sent = await send(`guess(${roomId}, enc odd=${odd})`, async () => duel.guess(roomId, enc.handles[0], enc.inputProof, await fees()));
-  }
+  const enc = await fhevm.createEncryptedInput(duelAddr, me).add8(hide).add8(shot).encrypt();
+  log(`  encrypt(euint8 hide ${hide}, euint8 shot ${shot}) in ${sec(Date.now() - tEnc)}`);
+  const row: Row = { label: "G3 move (2 encrypted euint8) -> resolve" };
+  const sent = await send(`move(${roomId}, enc hide=${hide} shot=${shot})`, async () =>
+    duel.move(roomId, enc.handles[0], enc.handles[1], enc.inputProof, await fees()),
+  );
   row.sendToMined = sent.ms;
   row.gas = sent.rc.gasUsed;
   rows.push(row);
   const frc = await revealAndFinalize(duel, roomId, sent.rc, row);
   if (frc) {
-    for (const e of events(duel, frc, "RoundRevealed")) log(`  round ${e.args.round}: right=${e.args.right} flag=${e.args.flag}`);
-    for (const e of events(duel, frc, "RoundOpened")) log(`  next round ${e.args.round} opened (hider ${e.args.hiderSeat})`);
-    // Private read of the deployer's own pouch (user decryption; no tx).
-    try {
-      const gg = await at(frc.blockNumber, (o) => duel.getGame(roomId, o));
-      const idx = Number(gg.seats[0]) === DEPLOYER_SEAT ? 0 : 1;
-      const h = await at(frc.blockNumber, (o) => duel.pouchHandle(roomId, idx, o));
-      const [signer] = await ethers.getSigners();
-      const tU = Date.now();
-      const pouch = await fhevm.userDecryptEuint(FhevmType.euint8, h, duelAddr, signer);
-      log(`  userDecrypt own pouch = ${pouch} (${sec(Date.now() - tU)})`);
-    } catch (e) {
-      log(`  userDecrypt own pouch failed: ${(e as Error).message.split("\n")[0].slice(0, 160)}`);
-    }
+    for (const e of events(duel, frc, "RoundRevealed"))
+      log(
+        `  round ${e.args.round}: seat0 hid ${e.args.hide0} shot ${e.args.shot0}, seat1 hid ${e.args.hide1} shot ${e.args.shot1}; lives ${e.args.lives0}-${e.args.lives1}`,
+      );
+    for (const e of events(duel, frc, "RoundOpened"))
+      log(`  next round ${e.args.round} opened (${e.args.covers} covers)`);
   }
 }
 
@@ -259,7 +251,9 @@ async function game2(t: Tournament, path: HiddenPath, me: string) {
   const enc = await fhevm.createEncryptedInput(pathAddr, me).add8(col).encrypt();
   log(`  encrypt(euint8 ${col}) in ${sec(Date.now() - tEnc)}`);
   const row: Row = { label: "G2 step (encrypted euint8) -> resolve" };
-  const sent = await send(`step(${roomId}, enc ${col})`, async () => path.step(roomId, enc.handles[0], enc.inputProof, await fees()));
+  const sent = await send(`step(${roomId}, enc ${col})`, async () =>
+    path.step(roomId, enc.handles[0], enc.inputProof, await fees()),
+  );
   row.sendToMined = sent.ms;
   row.gas = sent.rc.gasUsed;
   rows.push(row);
@@ -280,12 +274,14 @@ async function main() {
   const [signer] = await ethers.getSigners();
   const me = signer.address;
   const bal0 = await ethers.provider.getBalance(me);
-  log(`deployer ${me} balance ${ethers.formatEther(bal0)} ETH; budget ${ethers.formatEther(BUDGET)} ETH; sections ${GAMES.join(",")}`);
+  log(
+    `deployer ${me} balance ${ethers.formatEther(bal0)} ETH; budget ${ethers.formatEther(BUDGET)} ETH; sections ${GAMES.join(",")}`,
+  );
 
   const t = Tournament__factory.connect(dep.contracts.Tournament.address, signer);
   const floor = TrapdoorFloor__factory.connect(dep.contracts.TrapdoorFloor.address, signer);
   const path = HiddenPath__factory.connect(dep.contracts.HiddenPath.address, signer);
-  const duel = MarblesDuel__factory.connect(dep.contracts.MarblesDuel.address, signer);
+  const duel = CoverDuel__factory.connect(dep.contracts.CoverDuel.address, signer);
 
   const tInit = Date.now();
   await fhevm.initializeCLIApi();
@@ -321,7 +317,9 @@ async function main() {
       ].join(" | "),
     );
   }
-  console.log(`spent (receipts) ${ethers.formatEther(spent)} ETH; balance delta ${ethers.formatEther(bal0 - bal1)} ETH`);
+  console.log(
+    `spent (receipts) ${ethers.formatEther(spent)} ETH; balance delta ${ethers.formatEther(bal0 - bal1)} ETH`,
+  );
   console.log("=======================================================\n");
 }
 

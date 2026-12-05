@@ -18,7 +18,7 @@ const CONTRACTS: [name: string, artifact: string][] = [
   ["Tournament", "contracts/Tournament.sol/Tournament.json"],
   ["TrapdoorFloor", "contracts/games/TrapdoorFloor.sol/TrapdoorFloor.json"],
   ["HiddenPath", "contracts/games/HiddenPath.sol/HiddenPath.json"],
-  ["MarblesDuel", "contracts/games/MarblesDuel.sol/MarblesDuel.json"],
+  ["CoverDuel", "contracts/games/CoverDuel.sol/CoverDuel.json"],
 ];
 
 export function exportAbi() {
@@ -37,7 +37,9 @@ export function exportAbi() {
         if (!names.has(required)) throw new Error(`${name} ABI is missing inherited RevealQueue member ${required}`);
       }
     }
-    parts.push(`export const ${name.charAt(0).toLowerCase()}${name.slice(1)}Abi = ${JSON.stringify(artifact.abi, null, 2)} as const;`);
+    parts.push(
+      `export const ${name.charAt(0).toLowerCase()}${name.slice(1)}Abi = ${JSON.stringify(artifact.abi, null, 2)} as const;`,
+    );
     parts.push("");
   }
   writeFileSync(resolve(APP_CHAIN, "abi.ts"), parts.join("\n"));
