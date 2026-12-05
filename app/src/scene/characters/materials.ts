@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { dressJersey } from './jersey'
 
 /**
  * Load-time material pass for the cast. The GLBs carry plain glTF materials (MakeHuman's
@@ -200,6 +201,12 @@ export function upgradeCharacter(root: THREE.Object3D) {
       mesh.renderOrder = 1
     }
     if (k === 'eyes') mesh.castShadow = false
+    if (k === 'top' || k === 'trousers') {
+      mats.forEach((src, i) => {
+        const kind = kindOf(src.name)
+        if (kind === 'top' || kind === 'trousers') dressJersey(mesh as THREE.SkinnedMesh, next[i] as THREE.MeshPhysicalMaterial, kind)
+      })
+    }
     if (k === 'hair' && (mesh as THREE.SkinnedMesh).isSkinnedMesh) hair.push([mesh as THREE.SkinnedMesh, next[0] as THREE.MeshPhysicalMaterial])
   })
   for (const [m, core] of hair) addHairFringe(m, core)

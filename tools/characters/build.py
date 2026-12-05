@@ -454,6 +454,44 @@ def inflate(obj, distance):
     mesh.update()
 
 
+def relax_chest(obj, sex):
+    """A knit top hangs from the chest in one plane; the garment as exported clings to each
+    pectoral like a second skin, which reads as a balloon. Relax the front of the top between
+    the collar and the stomach so it drapes. (The skin under clothes is already removed, so
+    nothing can poke through.)"""
+    import bmesh
+
+    mesh = obj.data
+    mw = obj.matrix_world
+    top = [p for p in mesh.polygons if p.material_index == 0]
+    if not top:
+        return
+    ids = {v for p in top for v in p.vertices}
+    zs = [(mw @ mesh.vertices[i].co).z for i in ids]
+    z_hem, z_collar = min(zs), max(zs)
+    # Sleeves (A-pose) share the height range: keep to the trunk.
+    # Down past the bottom of the ribcage, so no crease is left under the chest.
+    lo = z_collar - 0.52
+    hi = z_collar - 0.05
+    front_y = sum((mw @ mesh.vertices[i].co).y for i in ids) / len(ids)
+    picked = set()
+    for i in ids:
+        w = mw @ mesh.vertices[i].co
+        if lo < w.z < hi and abs(w.x) < 0.2 and w.y < front_y:
+            picked.add(i)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    verts = [bm.verts[i] for i in picked]
+    rounds = 60 if sex == "male" else 10
+    for _ in range(rounds):
+        bmesh.ops.smooth_vert(bm, verts=verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    log("relaxed chest", obj.name, "verts", len(picked), "hem", round(z_hem, 2), "collar", round(z_collar, 2))
+
+
 def shrink_textures(max_size):
     for img in bpy.data.images:
         if img.size[0] > max_size or img.size[1] > max_size:
@@ -490,6 +528,7 @@ def build(c):
             restyle_suit(obj, rig, c)
             subdivide(obj)
             inflate(obj, 0.006)  # Catmull-Clark pulls the cloth in; push it back out past the skin
+            relax_chest(obj, c["sex"])
             copy_body_weights(obj, basemesh)
         elif kind == "Clothes" and "shoes" in name:
             trim_socks(obj)
