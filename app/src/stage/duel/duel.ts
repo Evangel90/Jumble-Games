@@ -2,42 +2,54 @@ import { create } from 'zustand'
 import { ME } from '../trapdoor/round'
 import type { ChainStep } from '../trapdoor/round'
 import { useShow } from '../show'
+import { CHOOSE_S as CHOOSE_DEFAULT, canStillSend, onlineClock } from '../clock'
 
 /**
- * Game 3 director, simulated (D37). Phases mirror the planned chain flow: both players send
- * a sealed move (encrypted input) → the contract compares the hidden count's parity with the
- * call without seeing either → the KMS decrypts one public bit (right or wrong) → each
- * finalist privately decrypts their own pouch.
+ * Game 3 director: Cover Duel (D41). Each round both finalists seal two choices at the same
+ * time (encrypted inputs): the cover they hide behind and the opponent's cover they shoot at.
+ * When both are sealed the contract reveals all four together: both stand up and fire at once.
+ * A shot at the cover the opponent hid behind costs them a life.
+ *
+ * Covers are addressed here by SLOT: 0, 1, 2 along world +X, the same for both rows, so slot 0
+ * is on the left of the screen for both rows in the player's view. The contract numbers each
+ * row's standing covers left to right from that finalist's own view; `toLogical` /
+ * `fromLogical` convert.
  */
 
-export const START_MARBLES = 10
-export const ROUND_CAP = 6
-export const MAX_HIDE = 10
-export type Call = 'odd' | 'even'
+export const START_LIVES = 3
+export const SLOTS = 3
+/** From this round on, one cover a side is destroyed. */
+export const BREAK_ROUND = 5
+/** After this round the finalist with more lives wins (level: sudden death). */
+export const ROUND_CAP = 8
+/** Last possible round: still undecided, the encrypted coin decides. */
+export const HARD_CAP = 12
+export type Ending = 'knockout' | 'lives' | 'sudden' | 'coin'
 
 const params = new URLSearchParams(window.location.search)
-const CHOOSE_S = Number(params.get('choose') ?? 20)
+const CHOOSE_S = Number(params.get('choose') ?? CHOOSE_DEFAULT)
 const INTRO_S = 14
 export const STEP_S = 3.2
 export const CHECK_S = 7
-/** Reveal timeline (seconds after the verdict comes back). */
-export const OPEN_AT = 0.4
-export const VERDICT_AT = 1.5
-export const TRANSFER_AT = 2.7
-const REVEAL_S = 6.2
+/** Reveal timeline (seconds after the moves come back): both rise, both fire, the paint lands. */
+export const RISE_AT = 0.7
+export const FIRE_AT = 1.9
+export const IMPACT_AT = 2.15
+const REVEAL_S = 6.6
 const RESULTS_S = 5
 
 export type DuelPhase = 'loading' | 'intro' | 'choosing' | 'stepping' | 'checking' | 'reveal' | 'results'
 
 export interface Verdict {
-  hider: number
-  guesser: number
-  /** Marbles actually hidden (clamped to the hider's pouch). */
-  hidden: number
-  call: Call
-  right: boolean
-  /** Marbles that changed hands. */
-  paid: number
+  round: number
+  /** Slot each finalist hid behind (their own row). */
+  hide: Record<number, number>
+  /** Slot of the opponent's row each finalist fired at. */
+  shot: Record<number, number>
+  /** Was this finalist hit? */
+  hit: Record<number, boolean>
+  /** Sudden death: lives don't change. */
+  sudden: boolean
 }
 
 interface DuelState {
@@ -48,23 +60,24 @@ interface DuelState {
   game: number
   loaded: boolean
 
+  /** finalists[0] takes the +Z row (nearest the player's camera): you, when you're in the final. */
   finalists: [number, number]
-  /** Pouches as of the start of this round (the true, encrypted values). */
-  pouch: number[]
-  hider: number
-  guesser: number
+  /** Lives as of the start of this round, by seat. */
+  lives: number[]
+  /** Destroyed cover slot by seat (−1 while all three stand). */
+  broken: number[]
+  sudden: boolean
   locked: boolean[]
 
-  myHide: number
-  myCall: Call | null
+  myHide: number | null
+  myShot: number | null
 
   verdict: Verdict | null
   revealAt: number
   history: Verdict[]
   /** Game over: the champion. */
   champion: number | null
-  /** How it ended. */
-  ending: 'empty' | 'cap' | 'coin' | null
+  ending: Ending | null
   chain: ChainStep[]
 
   // ---- online (Sepolia) ----
@@ -73,30 +86,26 @@ interface DuelState {
   sending: boolean
   netError: string | null
   settled: boolean
-  /** Waiting for your pouch to decrypt after the verdict. */
-  decrypting: boolean
 
   goOnline: (isBot: boolean[], finalists: [number, number]) => void
-  netOpen: (o: { round: number; hider: number; guesser: number; deadline: number; pouch?: number[]; instant?: boolean }) => void
+  /** `broken`: destroyed cover per seat in the contract's numbering (own view; ≥ 3 = none). */
+  netOpen: (o: { round: number; deadline: number; broken: Record<number, number>; sudden: boolean; lives?: Record<number, number>; instant?: boolean }) => void
   netLocked: (seat: number) => void
   netResolved: () => void
-  netDecrypting: () => void
-  netRevealed: (r: { right: boolean; myPouch: number | null; champion: number | null; emptied: boolean }) => void
+  /** `hide` / `shot` per seat, in the contract's numbering (indices into standing covers). */
+  netRevealed: (r: { hide: Record<number, number>; shot: Record<number, number>; lives: Record<number, number>; champion: number | null; ending: Ending | null }) => void
 
   setLoaded: () => void
   ready: () => void
   skipIntro: () => void
-  setHide: (n: number) => void
-  setCall: (c: Call) => void
+  setHide: (slot: number) => void
+  setShot: (slot: number) => void
   lockIn: () => void
   replay: () => void
 }
 
-/** Online: the move transactions (set by the chain driver). */
-export const duelHooks: {
-  hide: ((n: number) => Promise<void>) | null
-  guess: ((odd: boolean) => Promise<void>) | null
-} = { hide: null, guess: null }
+/** Online: the move transaction (set by the chain driver). Arguments are in the contract's numbering. */
+export const duelHooks: { move: ((hide: number, shot: number) => Promise<void>) | null } = { move: null }
 
 const timers: number[] = []
 const now = () => performance.now() / 1000
@@ -104,25 +113,34 @@ const later = (s: number, fn: () => void) => timers.push(window.setTimeout(fn, s
 const clearTimers = () => {
   while (timers.length) clearTimeout(timers.pop())
 }
-/** Encrypted coin (simulated): who hides first, and tie-breaks. */
-let coin = Math.random() < 0.5
-/** Bots' sealed moves this round. */
-const botMoves = new Map<number, { hide: number; call: Call }>()
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
+/** Bots' sealed moves this round (simulated). */
+const botMoves = new Map<number, { hide: number; shot: number }>()
+
+type Rows = Pick<DuelState, 'finalists' | 'broken'>
+export const opponentOf = (st: Pick<DuelState, 'finalists'>, seat: number) => (st.finalists[0] === seat ? st.finalists[1] : st.finalists[0])
+/** Slots still standing on a finalist's row. */
+export const standing = (st: Rows, seat: number) => [0, 1, 2].filter((s) => s !== st.broken[seat])
+/** A row's own left-to-right numbering runs against world X for the −Z row. */
+const own = (st: Rows, seat: number, slot: number) => (st.finalists[0] === seat ? slot : SLOTS - 1 - slot)
+const ownStanding = (st: Rows, seat: number) =>
+  standing(st, seat)
+    .map((s) => own(st, seat, s))
+    .sort((a, b) => a - b)
+/** Slot on `seat`'s row → the contract's index into that row's standing covers. */
+export const toLogical = (st: Rows, seat: number, slot: number) => Math.max(0, ownStanding(st, seat).indexOf(own(st, seat, slot)))
+/** The contract's index into `seat`'s standing covers → slot. */
+export function fromLogical(st: Rows, seat: number, k: number) {
+  const ids = ownStanding(st, seat)
+  return own(st, seat, ids[Math.min(k, ids.length - 1)])
+}
 
 const CHAIN = (): ChainStep[] => [
-  { label: 'Moves sealed', detail: 'two encrypted inputs', state: 'pending' },
+  { label: 'Moves sealed', detail: 'two encrypted moves', state: 'pending' },
   { label: 'Mined', detail: '~10 s on Sepolia', state: 'pending' },
-  { label: 'Parity check', detail: 'on encrypted values', state: 'pending' },
-  { label: 'Decrypt', detail: 'right or wrong (public)', state: 'pending' },
-  { label: 'Your pouch', detail: 'decrypted for you only', state: 'pending' },
+  { label: 'Covers checked', detail: 'on encrypted values', state: 'pending' },
+  { label: 'Decrypt', detail: 'both moves, together', state: 'pending' },
 ]
-
-function botHide(own: number, other: number) {
-  // Ahead: play small. Behind: swing big. Always a little unpredictable.
-  const cap = Math.min(MAX_HIDE, own)
-  const base = own > other ? 1 + Math.random() * 3 : own < other ? 2 + Math.random() * 6 : 1 + Math.random() * 5
-  return Math.max(1, Math.min(cap, Math.round(base)))
-}
 
 function practiceFinalists(): [number, number] {
   const others = [0, 1, 2, 3, 4, 5, 6, 7].filter((s) => s !== ME)
@@ -130,27 +148,34 @@ function practiceFinalists(): [number, number] {
 }
 
 const fresh = (finalists: [number, number]) => {
-  const pouch = Array(8).fill(0)
-  for (const s of finalists) pouch[s] = START_MARBLES
+  const lives = Array(8).fill(0)
+  for (const s of finalists) lives[s] = START_LIVES
   return {
     phase: 'loading' as DuelPhase,
     phaseAt: now(),
     phaseLength: 0,
     round: 0,
     finalists,
-    pouch,
-    hider: finalists[0],
-    guesser: finalists[1],
+    lives,
+    broken: Array(8).fill(-1),
+    sudden: false,
     locked: Array(8).fill(false),
-    myHide: 3,
-    myCall: null as Call | null,
-    verdict: null,
+    myHide: null as number | null,
+    myShot: null as number | null,
+    verdict: null as Verdict | null,
     revealAt: 0,
     history: [] as Verdict[],
-    champion: null,
-    ending: null,
+    champion: null as number | null,
+    ending: null as Ending | null,
     chain: [] as ChainStep[],
   }
+}
+
+/** Lives to show right now: the hits land on screen at IMPACT_AT, before the round is settled. */
+export function livesShown(st: Pick<DuelState, 'phase' | 'verdict' | 'revealAt' | 'lives'>, seat: number, t = now()) {
+  const v = st.verdict
+  if (st.phase === 'reveal' && v && !v.sudden && v.hit[seat] && t - st.revealAt >= IMPACT_AT) return Math.max(0, st.lives[seat] - 1)
+  return st.lives[seat]
 }
 
 export const useDuel = create<DuelState>((set, get) => {
@@ -160,11 +185,21 @@ export const useDuel = create<DuelState>((set, get) => {
     set({ chain: get().chain.map((s, k) => (k === i ? { ...s, state } : k < i && state === 'active' ? { ...s, state: 'done' } : s)) })
   const playing = () => get().finalists.includes(ME)
 
+  /** Fill in whatever you haven't chosen (out of time). */
+  function fillMine() {
+    const st = get()
+    const patch: Partial<DuelState> = {}
+    if (st.myHide === null) patch.myHide = pick(standing(st, ME))
+    if (st.myShot === null) patch.myShot = pick(standing(st, opponentOf(st, ME)))
+    set(patch)
+  }
+
   function startGame() {
     clearTimers()
-    coin = Math.random() < 0.5
     const fin = useShow.getState().finalists
     const finalists: [number, number] = fin.length === 2 ? [fin[0], fin[1]] : practiceFinalists()
+    // Your row is the one nearest the camera.
+    if (finalists[1] === ME) finalists.reverse()
     set({ ...fresh(finalists) })
   }
 
@@ -172,30 +207,26 @@ export const useDuel = create<DuelState>((set, get) => {
     clearTimers()
     const st = get()
     const round = st.round + 1
-    const [a, b] = st.finalists
-    const firstHider = coin ? a : b
-    const hider = round % 2 === 1 ? firstHider : firstHider === a ? b : a
-    const guesser = hider === a ? b : a
+    const broken = [...st.broken]
+    if (round === BREAK_ROUND) for (const s of st.finalists) broken[s] = Math.floor(Math.random() * SLOTS)
     botMoves.clear()
     go('choosing', CHOOSE_S, {
       round,
-      hider,
-      guesser,
+      broken,
       locked: Array(8).fill(false),
-      myHide: Math.min(3, st.pouch[ME] || 3),
-      myCall: null,
+      myHide: null,
+      myShot: null,
       verdict: null,
       revealAt: 0,
       chain: [],
     })
-    // Bots seal their moves after a moment's thought.
+    // Bots take their time: they're seen moving between their covers until they seal.
     for (const seat of st.finalists) {
       if (seat === ME) continue
-      later(2.5 + Math.random() * 4, () => {
+      later(7 + Math.random() * 8, () => {
         if (get().phase !== 'choosing') return
         const s2 = get()
-        const other = s2.finalists.find((x) => x !== seat)!
-        botMoves.set(seat, { hide: botHide(s2.pouch[seat], s2.pouch[other]), call: Math.random() < 0.5 ? 'odd' : 'even' })
+        botMoves.set(seat, { hide: pick(standing(s2, seat)), shot: pick(standing(s2, opponentOf(s2, seat))) })
         const locked = [...s2.locked]
         locked[seat] = true
         set({ locked })
@@ -205,8 +236,8 @@ export const useDuel = create<DuelState>((set, get) => {
     later(CHOOSE_S, () => {
       const s2 = get()
       if (s2.phase !== 'choosing' || !playing() || s2.locked[ME]) return
-      // Out of time: the contract fills a random move for you.
-      if (s2.myCall === null) set({ myCall: Math.random() < 0.5 ? 'odd' : 'even' })
+      // Out of time: the missing choices are made for you.
+      fillMine()
       get().lockIn()
     })
   }
@@ -227,42 +258,53 @@ export const useDuel = create<DuelState>((set, get) => {
 
   function resolve() {
     const st = get()
-    const move = (seat: number) => (seat === ME ? { hide: st.myHide, call: st.myCall ?? 'odd' } : botMoves.get(seat)!)
-    const hidden = Math.max(1, Math.min(move(st.hider).hide, st.pouch[st.hider]))
-    const call = move(st.guesser).call
-    const right = (hidden % 2 === 1 ? 'odd' : 'even') === call
-    const paid = right ? hidden : Math.min(hidden, st.pouch[st.guesser])
-    const verdict: Verdict = { hider: st.hider, guesser: st.guesser, hidden, call, right, paid }
-    step(4, 'active')
+    const [a, b] = st.finalists
+    const move = (seat: number) => (seat === ME ? { hide: st.myHide!, shot: st.myShot! } : botMoves.get(seat)!)
+    const hide = { [a]: move(a).hide, [b]: move(b).hide }
+    const shot = { [a]: move(a).shot, [b]: move(b).shot }
+    const hit = { [a]: shot[b] === hide[a], [b]: shot[a] === hide[b] }
+    const verdict: Verdict = { round: st.round, hide, shot, hit, sudden: st.sudden }
     go('reveal', REVEAL_S, { verdict, revealAt: now() })
     later(REVEAL_S, settle)
   }
 
   function settle() {
-    step(4, 'done')
+    step(3, 'done')
     const st = get()
     const v = st.verdict!
-    const pouch = [...st.pouch]
-    const from = v.right ? v.hider : v.guesser
-    const to = v.right ? v.guesser : v.hider
-    pouch[from] -= v.paid
-    pouch[to] += v.paid
-    const history = [...st.history, v]
     const [a, b] = st.finalists
+    const lives = [...st.lives]
+    let sudden = st.sudden
     let champion: number | null = null
-    let ending: DuelState['ending'] = null
-    if (pouch[a] === 0 || pouch[b] === 0) {
-      champion = pouch[a] === 0 ? b : a
-      ending = 'empty'
-    } else if (st.round >= ROUND_CAP) {
-      champion = pouch[a] === pouch[b] ? (coin ? a : b) : pouch[a] > pouch[b] ? a : b
-      ending = pouch[a] === pouch[b] ? 'coin' : 'cap'
+    let ending: Ending | null = null
+    if (st.sudden) {
+      if (v.hit[a] !== v.hit[b]) {
+        champion = v.hit[a] ? b : a
+        ending = 'sudden'
+      }
+    } else {
+      if (v.hit[a]) lives[a]--
+      if (v.hit[b]) lives[b]--
+      if ((lives[a] === 0) !== (lives[b] === 0)) {
+        champion = lives[a] === 0 ? b : a
+        ending = 'knockout'
+      } else if (lives[a] === 0 || st.round >= ROUND_CAP) {
+        if (lives[a] !== lives[b]) {
+          champion = lives[a] > lives[b] ? a : b
+          ending = 'lives'
+        } else sudden = true
+      }
     }
+    if (champion === null && st.round >= HARD_CAP) {
+      champion = Math.random() < 0.5 ? a : b
+      ending = 'coin'
+    }
+    const history = [...st.history, v]
     if (champion !== null) {
-      go('results', 0, { pouch, history, champion, ending, chain: [] })
+      go('results', 0, { lives, sudden, history, champion, ending, chain: [] })
       return
     }
-    go('results', RESULTS_S, { pouch, history, chain: [] })
+    go('results', RESULTS_S, { lives, sudden, history, chain: [] })
     later(RESULTS_S, startRound)
   }
 
@@ -275,7 +317,6 @@ export const useDuel = create<DuelState>((set, get) => {
     sending: false,
     netError: null,
     settled: false,
-    decrypting: false,
     setLoaded: () => {
       if (get().loaded) return
       if (!get().online) startGame()
@@ -291,26 +332,27 @@ export const useDuel = create<DuelState>((set, get) => {
       if (get().online) set({ phaseLength: 0.01, phaseAt: now() - 1 })
       else startRound()
     },
-    setHide: (n) => {
+    setHide: (slot) => {
       const st = get()
-      if (st.phase !== 'choosing' || st.locked[ME] || st.hider !== ME) return
-      set({ myHide: Math.max(1, Math.min(MAX_HIDE, st.pouch[ME], Math.round(n))) })
+      if (st.phase !== 'choosing' || !playing() || st.locked[ME] || st.sending || !standing(st, ME).includes(slot)) return
+      set({ myHide: slot })
     },
-    setCall: (c) => {
+    setShot: (slot) => {
       const st = get()
-      if (st.phase !== 'choosing' || st.locked[ME] || st.guesser !== ME) return
-      set({ myCall: c })
+      if (st.phase !== 'choosing' || !playing() || st.locked[ME] || st.sending || !standing(st, opponentOf(st, ME)).includes(slot)) return
+      set({ myShot: slot })
     },
     lockIn: () => {
       const st = get()
       if (st.phase !== 'choosing' || !playing() || st.locked[ME]) return
-      if (st.guesser === ME && st.myCall === null) return
+      if (st.myHide === null || st.myShot === null) return
       if (st.online) {
         if (st.sending) return
         set({ sending: true, netError: null })
-        const tx = st.hider === ME ? duelHooks.hide!(Math.min(st.myHide, st.pouch[ME])) : duelHooks.guess!(st.myCall === 'odd')
         // A failure after the round moved on (deadline auto-move) isn't worth showing.
-        tx.then(() => get().netLocked(ME)).catch((e: Error) => set({ sending: false, netError: get().phase === 'choosing' && get().round === st.round ? e.message : null }))
+        duelHooks.move!(toLogical(st, ME, st.myHide), toLogical(st, opponentOf(st, ME), st.myShot))
+          .then(() => get().netLocked(ME))
+          .catch((e: Error) => set({ sending: false, netError: get().phase === 'choosing' && get().round === st.round ? e.message : null }))
         return
       }
       const locked = [...st.locked]
@@ -328,15 +370,21 @@ export const useDuel = create<DuelState>((set, get) => {
     netOpen: (o) => {
       clearTimers()
       const st = get()
-      const pouch = o.pouch ?? st.pouch
-      go('choosing', Math.max(3, o.deadline - Date.now() / 1000), {
+      const broken = [...st.broken]
+      const lives = [...st.lives]
+      for (const seat of st.finalists) {
+        const b = o.broken[seat]
+        broken[seat] = b === undefined || b >= SLOTS ? -1 : st.finalists[0] === seat ? b : SLOTS - 1 - b
+        if (o.lives) lives[seat] = o.lives[seat]
+      }
+      go('choosing', onlineClock(o.deadline), {
         round: o.round,
-        hider: o.hider,
-        guesser: o.guesser,
-        pouch,
+        broken,
+        lives,
+        sudden: o.sudden,
         locked: Array(8).fill(false),
-        myHide: Math.min(3, pouch[ME] || 3),
-        myCall: null,
+        myHide: null,
+        myShot: null,
         verdict: null,
         revealAt: 0,
         chain: [],
@@ -344,12 +392,21 @@ export const useDuel = create<DuelState>((set, get) => {
         netError: null,
         settled: false,
       })
-      // The bot's move is sealed on-chain with yours; show it "thinking" for a moment.
+      // A bot's move is drawn on-chain when the round resolves; show it "sealing" after a while.
       for (const seat of st.finalists) {
         if (!st.isBot[seat]) continue
         if (o.instant) get().netLocked(seat)
-        else later(2.5 + Math.random() * 4, () => get().netLocked(seat))
+        else later(7 + Math.random() * 8, () => get().netLocked(seat))
       }
+      // Out of time: this browser sends your move (your choices so far, the rest at random).
+      if (o.deadline > 0)
+        later(get().phaseLength, () => {
+          const s2 = get()
+          if (s2.phase !== 'choosing' || s2.round !== o.round || !playing() || s2.locked[ME] || s2.sending) return
+          if (!canStillSend(o.deadline)) return
+          fillMine()
+          get().lockIn()
+        })
     },
     netLocked: (seat) => {
       const st = get()
@@ -370,51 +427,30 @@ export const useDuel = create<DuelState>((set, get) => {
       step(3, 'active')
       later(STEP_S, () => go('checking', 40))
     },
-    netDecrypting: () => {
-      set({ decrypting: true })
-      step(4, 'active')
-    },
     netRevealed: (r) => {
       const st = get()
       if (st.phase !== 'stepping' && st.phase !== 'checking') return
       clearTimers()
       const [a, b] = st.finalists
-      const other = (s: number) => (s === a ? b : a)
-      let paid = 3
-      let hidden = 3
-      let call: Call = 'odd'
-      if (r.myPouch !== null && playing()) {
-        paid = Math.abs(r.myPouch - st.pouch[ME])
-        hidden = st.hider === ME && st.locked[ME] ? Math.max(1, Math.min(st.myHide, st.pouch[ME])) : paid
-        if (st.guesser === ME && st.myCall) call = st.myCall
-        else call = (hidden % 2 === 1) === r.right ? 'odd' : 'even'
-      } else {
-        call = r.right ? 'odd' : 'even'
-        hidden = r.right ? 3 : 2
-        paid = Math.min(hidden, st.pouch[st.guesser], st.pouch[st.hider])
-      }
-      const verdict: Verdict = { hider: st.hider, guesser: st.guesser, hidden: Math.max(hidden, paid), call, right: r.right, paid }
-      set({ decrypting: false })
-      step(4, 'done')
-      go('reveal', REVEAL_S, { verdict, revealAt: now() })
+      const hide = { [a]: fromLogical(st, a, r.hide[a]), [b]: fromLogical(st, b, r.hide[b]) }
+      // A finalist's shot is an index into the opponent's standing covers.
+      const shot = { [a]: fromLogical(st, b, r.shot[a]), [b]: fromLogical(st, a, r.shot[b]) }
+      const hit = { [a]: shot[b] === hide[a], [b]: shot[a] === hide[b] }
+      const verdict: Verdict = { round: st.round, hide, shot, hit, sudden: st.sudden }
+      step(3, 'done')
+      // If your move was made for you (deadline), show what the contract chose.
+      go('reveal', REVEAL_S, { verdict, revealAt: now(), ...(playing() ? { myHide: hide[ME], myShot: shot[ME] } : {}) })
       later(REVEAL_S, () => {
         const s2 = get()
-        const pouch = [...s2.pouch]
-        if (r.myPouch !== null && playing()) {
-          pouch[ME] = r.myPouch
-          pouch[other(ME)] = 2 * START_MARBLES - r.myPouch
-        } else {
-          const from = r.right ? verdict.hider : verdict.guesser
-          pouch[from] -= paid
-          pouch[other(from)] += paid
-        }
+        const lives = [...s2.lives]
+        lives[a] = r.lives[a]
+        lives[b] = r.lives[b]
         const history = [...s2.history, verdict]
         if (r.champion !== null) {
-          const ending = r.emptied ? 'empty' : pouch[a] === pouch[b] && playing() ? 'coin' : 'cap'
-          go('results', 0, { pouch, history, champion: r.champion, ending, chain: [] })
+          go('results', 0, { lives, history, champion: r.champion, ending: r.ending, chain: [] })
           return
         }
-        go('results', RESULTS_S, { pouch, history, chain: [] })
+        go('results', RESULTS_S, { lives, history, chain: [] })
         later(3.5, () => set({ settled: true }))
       })
     },
@@ -426,46 +462,5 @@ export const useDuel = create<DuelState>((set, get) => {
     },
   }
 })
-
-// ---- what each container shows, moment by moment ------------------------------------------
-export interface Display {
-  jar: Record<number, number>
-  vault: Record<number, number>
-  /** 0 = shut, 1 = open. */
-  open: Record<number, number>
-}
-
-const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k))
-
-export function display(st: DuelState, t = now()): Display {
-  const [a, b] = st.finalists
-  const d: Display = { jar: { [a]: st.pouch[a], [b]: st.pouch[b] }, vault: { [a]: 0, [b]: 0 }, open: { [a]: 0, [b]: 0 } }
-  const active = st.phase === 'choosing' || st.phase === 'stepping' || st.phase === 'checking'
-  // Your own hide, in your private view, as you set it.
-  if (active && st.hider === ME) {
-    const n = Math.min(st.myHide, st.pouch[ME])
-    d.vault[ME] = n
-    d.jar[ME] -= n
-  }
-  if (st.phase === 'reveal' && st.verdict) {
-    const v = st.verdict
-    const k = t - st.revealAt
-    d.open[v.hider] = ease((k - OPEN_AT) / 0.7)
-    if (k >= OPEN_AT || v.hider === ME) {
-      d.vault[v.hider] = v.hidden
-      d.jar[v.hider] = st.pouch[v.hider] - v.hidden
-    }
-    if (k >= TRANSFER_AT) {
-      d.vault[v.hider] = 0
-      if (v.right) {
-        d.jar[v.guesser] = st.pouch[v.guesser] + v.hidden
-      } else {
-        d.jar[v.hider] = st.pouch[v.hider] + v.paid
-        d.jar[v.guesser] = st.pouch[v.guesser] - v.paid
-      }
-    }
-  }
-  return d
-}
 
 if (import.meta.env.DEV) (window as unknown as { __duel: typeof useDuel }).__duel = useDuel

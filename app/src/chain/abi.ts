@@ -2445,7 +2445,7 @@ export const hiddenPathAbi = [
   }
 ] as const;
 
-export const marblesDuelAbi = [
+export const coverDuelAbi = [
   {
     "inputs": [
       {
@@ -2522,14 +2522,14 @@ export const marblesDuelAbi = [
         "internalType": "uint256",
         "name": "roomId",
         "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "player",
+        "type": "address"
       }
     ],
-    "name": "NotPlaying",
-    "type": "error"
-  },
-  {
-    "inputs": [],
-    "name": "NotTournament",
+    "name": "NotAFinalist",
     "type": "error"
   },
   {
@@ -2538,14 +2538,14 @@ export const marblesDuelAbi = [
         "internalType": "uint256",
         "name": "roomId",
         "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "player",
-        "type": "address"
       }
     ],
-    "name": "NotYourRole",
+    "name": "NotPlaying",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NotTournament",
     "type": "error"
   },
   {
@@ -2645,31 +2645,12 @@ export const marblesDuelAbi = [
       },
       {
         "indexed": false,
-        "internalType": "bool",
-        "name": "emptiedPouch",
-        "type": "bool"
-      }
-    ],
-    "name": "Champion",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint8",
-        "name": "firstHiderSeat",
+        "internalType": "enum CoverDuel.Ending",
+        "name": "ending",
         "type": "uint8"
       }
     ],
-    "name": "CoinFlipped",
+    "name": "Champion",
     "type": "event"
   },
   {
@@ -2692,77 +2673,9 @@ export const marblesDuelAbi = [
         "internalType": "uint8",
         "name": "seat1",
         "type": "uint8"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "coinNonce",
-        "type": "uint256"
       }
     ],
     "name": "DuelStarted",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint8",
-        "name": "round",
-        "type": "uint8"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint8",
-        "name": "seat",
-        "type": "uint8"
-      },
-      {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "auto_",
-        "type": "bool"
-      }
-    ],
-    "name": "Guessed",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint8",
-        "name": "round",
-        "type": "uint8"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint8",
-        "name": "seat",
-        "type": "uint8"
-      },
-      {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "auto_",
-        "type": "bool"
-      }
-    ],
-    "name": "Hidden",
     "type": "event"
   },
   {
@@ -2846,14 +2759,26 @@ export const marblesDuelAbi = [
       {
         "indexed": false,
         "internalType": "uint8",
-        "name": "hiderSeat",
+        "name": "covers",
         "type": "uint8"
       },
       {
         "indexed": false,
         "internalType": "uint8",
-        "name": "guesserSeat",
+        "name": "broken0",
         "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "broken1",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "bool",
+        "name": "sudden",
+        "type": "bool"
       },
       {
         "indexed": false,
@@ -2908,34 +2833,90 @@ export const marblesDuelAbi = [
       {
         "indexed": false,
         "internalType": "uint8",
-        "name": "hiderSeat",
+        "name": "hide0",
         "type": "uint8"
       },
       {
         "indexed": false,
         "internalType": "uint8",
-        "name": "guesserSeat",
+        "name": "shot0",
         "type": "uint8"
       },
       {
         "indexed": false,
-        "internalType": "bool",
-        "name": "right",
-        "type": "bool"
+        "internalType": "uint8",
+        "name": "hide1",
+        "type": "uint8"
       },
       {
         "indexed": false,
-        "internalType": "bool",
-        "name": "flag",
-        "type": "bool"
+        "internalType": "uint8",
+        "name": "shot1",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "lives0",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "lives1",
+        "type": "uint8"
       }
     ],
     "name": "RoundRevealed",
     "type": "event"
   },
   {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "roomId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "round",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "seat",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "bool",
+        "name": "auto_",
+        "type": "bool"
+      }
+    ],
+    "name": "Sealed",
+    "type": "event"
+  },
+  {
     "inputs": [],
-    "name": "BOT_MAX_HIDE",
+    "name": "BREAK_ROUND",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "COVERS",
     "outputs": [
       {
         "internalType": "uint8",
@@ -2961,7 +2942,7 @@ export const marblesDuelAbi = [
   },
   {
     "inputs": [],
-    "name": "MAX_HIDE",
+    "name": "HARD_CAP",
     "outputs": [
       {
         "internalType": "uint8",
@@ -2974,7 +2955,20 @@ export const marblesDuelAbi = [
   },
   {
     "inputs": [],
-    "name": "MAX_ROUNDS",
+    "name": "NO_COVER",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "ROUND_CAP",
     "outputs": [
       {
         "internalType": "uint8",
@@ -3000,20 +2994,7 @@ export const marblesDuelAbi = [
   },
   {
     "inputs": [],
-    "name": "START_MARBLES",
-    "outputs": [
-      {
-        "internalType": "uint8",
-        "name": "",
-        "type": "uint8"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "TOTAL_MARBLES",
+    "name": "START_LIVES",
     "outputs": [
       {
         "internalType": "uint8",
@@ -3089,7 +3070,7 @@ export const marblesDuelAbi = [
     "name": "getGame",
     "outputs": [
       {
-        "internalType": "enum MarblesDuel.Phase",
+        "internalType": "enum CoverDuel.Phase",
         "name": "phase",
         "type": "uint8"
       },
@@ -3104,14 +3085,24 @@ export const marblesDuelAbi = [
         "type": "uint8[2]"
       },
       {
-        "internalType": "uint8",
-        "name": "hiderSeat",
-        "type": "uint8"
+        "internalType": "uint8[2]",
+        "name": "lives",
+        "type": "uint8[2]"
+      },
+      {
+        "internalType": "uint8[2]",
+        "name": "broken",
+        "type": "uint8[2]"
       },
       {
         "internalType": "uint8",
-        "name": "guesserSeat",
+        "name": "covers",
         "type": "uint8"
+      },
+      {
+        "internalType": "bool",
+        "name": "sudden",
+        "type": "bool"
       },
       {
         "internalType": "uint8",
@@ -3135,8 +3126,13 @@ export const marblesDuelAbi = [
         "type": "uint256"
       },
       {
-        "internalType": "externalEbool",
-        "name": "odd",
+        "internalType": "externalEuint8",
+        "name": "hide",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "externalEuint8",
+        "name": "shot",
         "type": "bytes32"
       },
       {
@@ -3145,7 +3141,7 @@ export const marblesDuelAbi = [
         "type": "bytes"
       }
     ],
-    "name": "guess",
+    "name": "move",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -3158,19 +3154,25 @@ export const marblesDuelAbi = [
         "type": "uint256"
       },
       {
-        "internalType": "externalEuint8",
-        "name": "amount",
+        "internalType": "uint8",
+        "name": "idx",
+        "type": "uint8"
+      }
+    ],
+    "name": "moveHandles",
+    "outputs": [
+      {
+        "internalType": "euint8",
+        "name": "hide",
         "type": "bytes32"
       },
       {
-        "internalType": "bytes",
-        "name": "proof",
-        "type": "bytes"
+        "internalType": "euint8",
+        "name": "shot",
+        "type": "bytes32"
       }
     ],
-    "name": "hide",
-    "outputs": [],
-    "stateMutability": "nonpayable",
+    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -3216,30 +3218,6 @@ export const marblesDuelAbi = [
     "type": "function"
   },
   {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint8",
-        "name": "idx",
-        "type": "uint8"
-      }
-    ],
-    "name": "pouchHandle",
-    "outputs": [
-      {
-        "internalType": "euint8",
-        "name": "",
-        "type": "bytes32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
     "inputs": [],
     "name": "roundSeconds",
     "outputs": [
@@ -3253,25 +3231,6 @@ export const marblesDuelAbi = [
     "type": "function"
   },
   {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      }
-    ],
-    "name": "tieCoinHandle",
-    "outputs": [
-      {
-        "internalType": "euint8",
-        "name": "",
-        "type": "bytes32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
     "inputs": [],
     "name": "tournament",
     "outputs": [
@@ -3279,25 +3238,6 @@ export const marblesDuelAbi = [
         "internalType": "contract ITournament",
         "name": "",
         "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      }
-    ],
-    "name": "vaultHandle",
-    "outputs": [
-      {
-        "internalType": "euint8",
-        "name": "",
-        "type": "bytes32"
       }
     ],
     "stateMutability": "view",

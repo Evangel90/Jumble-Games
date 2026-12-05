@@ -8,8 +8,9 @@ import { drawGlyph } from '../../scene/jumbler/seats'
 import { LENS, dolly, useBroadcastCamera } from '../broadcast'
 import { crowdShot, hostShot, hostTalking } from '../shots'
 
-const DUEL_HOST_AT: [number, number, number] = [-4.2, 0, 3.2]
-const DUEL_HOST_YAW = 2.22
+// The host stands off the platform's −X side, clear of both rows and the side camera.
+const DUEL_HOST_AT: [number, number, number] = [-3.9, 0, 0]
+const DUEL_HOST_YAW = Math.PI / 2
 import { Dome } from '../Dome'
 import { fx } from '../fx'
 import { H, W, brandGradient, cipher, subtitle, title } from '../LedWalls'
@@ -19,13 +20,13 @@ import { Host } from '../trapdoor/Cast'
 import { CAST, HOST_ID, ME } from '../trapdoor/round'
 import '../stage.css'
 import { DuelHud } from './DuelHud'
-import { DuelSet, Finalists, TABLE_Y, faceAt, sideOf, vaultAt } from './DuelSet'
+import { DuelSet, Finalists, faceAt, sideOf } from './DuelSet'
 import { DuelShow } from './DuelShow'
-import { ROUND_CAP, TRANSFER_AT, VERDICT_AT, useDuel, type DuelPhase } from './duel'
+import { BREAK_ROUND, IMPACT_AT, RISE_AT, ROUND_CAP, START_LIVES, livesShown, opponentOf, useDuel, type DuelPhase } from './duel'
 
 preloadCharacters([...CAST.map((c) => c.id), HOST_ID])
 
-// The arena falls almost silent for the final: one pool of light on the table.
+// The arena falls almost silent for the final: the rows are lit only when they're known.
 const TARGET: Record<DuelPhase, { light: number; mood: number }> = {
   loading: { light: 0.7, mood: 0.3 },
   intro: { light: 0.75, mood: 0.85 },
@@ -53,19 +54,20 @@ function DuelFx() {
 }
 
 // ---- camera -------------------------------------------------------------------------------
-// Shot vocabulary, all from the +X side of the table (the host stands behind it, on −X):
-//   SIDE: both finalists in frame, left and right, the table between them.
-//   SHOULDER: over your shoulder (only when it's your move).
-//   VAULT: high angle on the hider's half of the table.
-const SIDE_POS = new THREE.Vector3(4.6, 2.45, 0)
-const SIDE_AT = new THREE.Vector3(0, 1.15, 0)
-/** Where the push-in during the wait ends; the reveal holds here. */
-const SIDE_NEAR = new THREE.Vector3(3.9, 2.25, 0)
+// Shot vocabulary:
+//   BACK: high behind the near row (yours, when you play), looking across at the far row.
+//   SIDE: raised, from +X: both rows in frame, the paint crossing between them.
+const BACK_POS = new THREE.Vector3(0, 4.9, 11.2)
+// Aimed low, so both rows sit in the upper two thirds of the frame, clear of the controls.
+const BACK_AT = new THREE.Vector3(0, 0.1, 0.9)
+/** Where the push-in during the wait ends. */
+const BACK_NEAR = new THREE.Vector3(0, 4.4, 10.0)
+const SIDE_POS = new THREE.Vector3(7.3, 3.3, 0)
+const SIDE_AT = new THREE.Vector3(0, 0.95, 0)
 
 function DuelCamera() {
   useBroadcastCamera((shot, t) => {
     const st = useDuel.getState()
-    const playing = st.finalists.includes(ME)
     const side = () => {
       shot.key = 'side'
       shot.pos.copy(SIDE_POS)
@@ -75,7 +77,7 @@ function DuelCamera() {
       case 'loading':
         shot.key = 'loading'
         shot.pos.set(Math.sin(t * 0.03) * 9, 5, Math.cos(t * 0.03) * 9)
-        shot.at.set(0, TABLE_Y, 0)
+        shot.at.set(0, 1, 0)
         shot.smooth = 0.2
         break
       case 'intro': {
@@ -83,61 +85,42 @@ function DuelCamera() {
           hostShot(shot, DUEL_HOST_AT, DUEL_HOST_YAW)
           break
         }
-        // One continuous crane from the roof down to the side of the table.
+        // One continuous crane from the roof down to the side of the platform.
         shot.cut = fx.t > 1.2 // back from the host: a cut, not a swing
         const e = dolly(fx.t, 12)
         const a = 1.25 * (1 - e)
-        const r = 11 - 6.4 * e
+        const r = 12 - 4.7 * e
         shot.key = 'intro'
-        shot.pos.set(Math.cos(a) * r, 10 - 7.55 * e, Math.sin(a) * r)
-        shot.at.set(0, TABLE_Y + 0.17 * e, 0)
+        shot.pos.set(Math.cos(a) * r, 10 - 6.7 * e, Math.sin(a) * r)
+        shot.at.set(0, 0.95, 0)
         shot.smooth = 0.6
         break
       }
       case 'choosing':
-        if (playing && st.hider === ME && !st.locked[ME]) {
-          shot.key = 'shoulder-hide'
-          shot.pos.set(1.25, 2.6, 2.85)
-          shot.at.set(0.25, TABLE_Y, 0.8)
-        } else if (playing && st.guesser === ME && !st.locked[ME]) {
-          shot.key = 'shoulder-call'
-          shot.pos.set(-0.85, 2.15, 3.15)
-          shot.at.set(0.1, 1.3, -1.2)
-        } else side()
+        shot.key = 'back'
+        shot.pos.copy(BACK_POS)
+        shot.at.copy(BACK_AT)
         break
       case 'stepping':
       case 'checking': {
-        // Hold the two-shot and push in slowly across the whole wait. No cutting about.
+        // Hold the view across the covers and push in slowly through the whole wait.
         const e = dolly(st.phase === 'checking' ? fx.t + 3.2 : fx.t, 3.2 + st.phaseLength)
-        shot.key = 'side'
-        shot.pos.lerpVectors(SIDE_POS, SIDE_NEAR, e)
-        shot.at.copy(SIDE_AT)
+        shot.key = 'back'
+        shot.pos.lerpVectors(BACK_POS, BACK_NEAR, e)
+        shot.at.copy(BACK_AT)
         shot.smooth = 1.1
         break
       }
       case 'reveal': {
-        const v = st.verdict
-        if (!v) break
         const k = performance.now() / 1000 - st.revealAt
-        const hs = sideOf(v.hider)
-        if (!playing) {
-          // Spectators can't see inside the vault: hold the two-shot, where the whole story is.
-          shot.key = 'side'
-          shot.pos.copy(SIDE_NEAR)
-          shot.at.copy(SIDE_AT)
-          shot.smooth = 1.1
-        } else if (k < TRANSFER_AT - 0.2) {
-          // The vault opening, from above the hider's half.
-          const at = vaultAt(hs)
-          shot.key = 'vault'
-          shot.pos.set(2.0, 2.35, hs * 0.45)
-          shot.at.set(at.x, at.y + 0.05, at.z)
-          shot.smooth = 0.75
+        if (k < RISE_AT - 0.25) {
+          shot.key = 'back'
+          shot.pos.copy(BACK_NEAR)
+          shot.at.copy(BACK_AT)
         } else {
-          // Back to the two-shot to watch the marbles cross and both reactions.
-          shot.key = 'side-react'
-          shot.pos.copy(SIDE_NEAR)
-          shot.at.copy(SIDE_AT)
+          // Both stand and fire: from the side, so both shots are in frame.
+          shot.cut = true
+          side()
           shot.smooth = 0.9
         }
         break
@@ -178,15 +161,32 @@ function names(ctx: CanvasRenderingContext2D, y: number) {
     ctx.textBaseline = 'middle'
     ctx.fillStyle = '#e8ecf4'
     ctx.fillText(seat === ME ? 'YOU' : c.name.toUpperCase(), x - 70, y)
-    // Pouches are private: the wall never shows a count.
-    ctx.fillStyle = '#7fdcff'
-    ctx.font = '600 34px "Barlow Condensed", sans-serif'
-    ctx.fillText(st.champion === null ? 'POUCH ENCRYPTED' : st.champion === seat ? 'CHAMPION' : 'RUNNER-UP', x - 70, y + 46)
+    if (st.champion !== null) {
+      ctx.fillStyle = '#7fdcff'
+      ctx.font = '600 34px "Barlow Condensed", sans-serif'
+      ctx.fillText(st.champion === seat ? 'CHAMPION' : 'RUNNER-UP', x - 70, y + 46)
+      return
+    }
+    // Lives are public: three lamps each.
+    const lives = livesShown(st, seat)
+    for (let l = 0; l < START_LIVES; l++) {
+      ctx.beginPath()
+      ctx.arc(x - 52 + l * 44, y + 48, 15, 0, Math.PI * 2)
+      ctx.fillStyle = l < lives ? c.color : 'rgba(255,255,255,0.12)'
+      ctx.fill()
+    }
   })
   ctx.font = '700 64px "Barlow Condensed", sans-serif'
   ctx.textAlign = 'center'
   ctx.fillStyle = '#ffd34d'
   ctx.fillText('VS', W / 2, y + 20)
+}
+
+const ENDING = {
+  knockout: 'THREE HITS · KNOCKOUT',
+  lives: `MORE LIVES AFTER ${ROUND_CAP} ROUNDS`,
+  sudden: 'SUDDEN DEATH',
+  coin: 'STILL LEVEL · THE ENCRYPTED COIN DECIDED',
 }
 
 function drawDuel(ctx: CanvasRenderingContext2D, time: number) {
@@ -198,30 +198,39 @@ function drawDuel(ctx: CanvasRenderingContext2D, time: number) {
   switch (st.phase) {
     case 'loading':
     case 'intro':
-      title(ctx, 'MARBLES DUEL', H * 0.36, 170, grad)
-      subtitle(ctx, 'THE FINAL  ·  20 MARBLES  ·  TWO ENCRYPTED POUCHES', H * 0.6, '#e8ecf4', 46)
+      title(ctx, 'COVER DUEL', H * 0.36, 170, grad)
+      subtitle(ctx, 'THE FINAL  ·  THREE COVERS  ·  THREE LIVES  ·  ONE SEALED SHOT A ROUND', H * 0.6, '#e8ecf4', 44)
       names(ctx, H * 0.8)
       break
     case 'choosing': {
       const left = Math.max(0, Math.ceil(st.phaseLength - fx.t))
       title(ctx, `0:${String(left).padStart(2, '0')}`, H * 0.2, 130, left <= 5 && time % 1 < 0.5 ? '#ff3d5a' : '#ffffff')
-      subtitle(ctx, `ROUND ${st.round} OF ${ROUND_CAP}  ·  ${who(st.hider)} HIDES  ·  ${who(st.guesser)} CALLS`, H * 0.4, '#ffd34d', 44)
+      const head = st.sudden ? 'SUDDEN DEATH' : st.round === BREAK_ROUND ? `ROUND ${st.round}  ·  A COVER IS DOWN` : `ROUND ${st.round} OF ${ROUND_CAP}`
+      subtitle(ctx, `${head}  ·  HIDE AND AIM`, H * 0.4, st.sudden ? '#ff6b7a' : '#ffd34d', 44)
       names(ctx, H * 0.66)
       break
     }
     case 'stepping':
     case 'checking':
-      cipher(ctx, time, 'SEALED', 'ODD OR EVEN  ·  CHECKED WITHOUT LOOKING')
+      cipher(ctx, time, 'SEALED', 'TWO HIDING PLACES  ·  TWO SHOTS  ·  NOBODY CAN LOOK')
       break
     case 'reveal': {
       const v = st.verdict!
       const k = performance.now() / 1000 - st.revealAt
-      if (k < VERDICT_AT) {
-        title(ctx, `${v.call.toUpperCase()}?`, H * 0.32, 170, v.call === 'odd' ? '#ff3d8b' : '#38e1ff')
-        subtitle(ctx, `${who(v.guesser)} CALLED IT`, H * 0.56, '#e8ecf4', 46)
+      const [a, b] = st.finalists
+      if (k < IMPACT_AT) {
+        title(ctx, 'FIRE!', H * 0.32, 190, '#ffd34d')
+        subtitle(ctx, 'BOTH MOVES DECRYPTED TOGETHER', H * 0.56, '#e8ecf4', 46)
+      } else if (v.hit[a] && v.hit[b]) {
+        title(ctx, 'BOTH HIT!', H * 0.32, 180, '#ff6b7a')
+        subtitle(ctx, v.sudden ? 'NOTHING BETWEEN THEM · AGAIN' : 'A LIFE EACH', H * 0.56, '#e8ecf4', 46)
+      } else if (v.hit[a] || v.hit[b]) {
+        const struck = v.hit[a] ? a : b
+        title(ctx, 'HIT!', H * 0.32, 190, '#8EE04A')
+        subtitle(ctx, `${who(opponentOf(st, struck))} FOUND ${who(struck)}`, H * 0.56, '#e8ecf4', 46)
       } else {
-        title(ctx, v.right ? 'RIGHT!' : 'WRONG!', H * 0.32, 180, v.right ? '#8EE04A' : '#ff6b7a')
-        subtitle(ctx, v.right ? `${who(v.guesser)} TAKES THE VAULT` : `${who(v.guesser)} PAYS ${who(v.hider)}`, H * 0.56, '#e8ecf4', 46)
+        title(ctx, 'MISSED!', H * 0.32, 180, '#38e1ff')
+        subtitle(ctx, 'TWO SHOTS  ·  TWO BARRICADES', H * 0.56, '#e8ecf4', 46)
       }
       names(ctx, H * 0.78)
       break
@@ -229,11 +238,18 @@ function drawDuel(ctx: CanvasRenderingContext2D, time: number) {
     case 'results':
       if (st.champion !== null) {
         title(ctx, 'CHAMPION', H * 0.22, 140, grad)
-        subtitle(ctx, `${who(st.champion)}  ·  ${st.ending === 'empty' ? 'CLEANED THEM OUT' : st.ending === 'coin' ? 'DEAD LEVEL · THE COIN DECIDED' : 'MORE MARBLES AFTER 6 ROUNDS'}`, H * 0.42, '#8EE04A', 44)
+        subtitle(ctx, `${who(st.champion)}  ·  ${ENDING[st.ending ?? 'knockout']}`, H * 0.42, '#8EE04A', 44)
         names(ctx, H * 0.66)
       } else {
-        title(ctx, `ROUND ${st.round} DONE`, H * 0.22, 120, grad)
-        subtitle(ctx, `${ROUND_CAP - st.round} TO GO  ·  ONLY THE FINALISTS KNOW THE SCORE`, H * 0.42, '#ffd34d', 42)
+        title(ctx, st.sudden ? 'SUDDEN DEATH' : `ROUND ${st.round} DONE`, H * 0.22, 120, st.sudden ? '#ff6b7a' : grad)
+        const next = st.sudden
+          ? 'NEXT ROUND WITH ONE HIT AND ONE MISS DECIDES IT'
+          : st.round + 1 === BREAK_ROUND
+            ? 'NEXT ROUND  ·  ONE COVER EACH COMES DOWN'
+            : st.round < ROUND_CAP
+              ? `${ROUND_CAP - st.round} TO GO`
+              : ''
+        subtitle(ctx, next, H * 0.42, '#ffd34d', 42)
         names(ctx, H * 0.66)
       }
       break

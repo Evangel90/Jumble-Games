@@ -3,7 +3,7 @@ import { flush, hush, preloadVoice, say } from '../../audio/commentary'
 import { score } from '../../audio/score'
 import type { Phase } from '../trapdoor/round'
 import { CAST, ME } from '../trapdoor/round'
-import { ROUND_CAP, TRANSFER_AT, VERDICT_AT, useDuel, type DuelPhase } from './duel'
+import { BREAK_ROUND, FIRE_AT, IMPACT_AT, ROUND_CAP, opponentOf, useDuel, type DuelPhase } from './duel'
 
 const MUSIC: Record<DuelPhase, Phase> = {
   loading: 'loading',
@@ -53,8 +53,7 @@ export function DuelShow() {
           s.locked.forEach((l, seat) => {
             if (l && !prev.locked[seat]) score.tick('seal')
           })
-          if (s.myCall !== prev.myCall && s.myCall) score.tick('pick')
-          if (s.myHide !== prev.myHide) score.tick('hover')
+          if ((s.myHide !== prev.myHide && s.myHide !== null) || (s.myShot !== prev.myShot && s.myShot !== null)) score.tick('pick')
         }
         return
       }
@@ -74,11 +73,13 @@ export function DuelShow() {
             })
           break
         case 'choosing': {
-          if (s.round === ROUND_CAP) say('p3last', {}, { maxWait: 3 })
-          if (playing && s.hider === ME) say('p3youHide', {}, { maxWait: 4 })
-          else if (playing) say('p3youCall', {}, { maxWait: 4 })
-          else say('p3hide', who(s.hider), { maxWait: 4 })
-          if (s.round <= 2) say('p3hideCo', {}, { maxWait: 9 })
+          if (s.sudden) say('p3sudden', {}, { maxWait: 3 })
+          else if (s.round === BREAK_ROUND) {
+            say('p3break', {}, { maxWait: 3 })
+            say('p3breakCo', {}, { maxWait: 9 })
+          } else if (s.round === ROUND_CAP) say('p3last', {}, { maxWait: 3 })
+          else say(playing ? 'p3you' : 'p3watch', {}, { maxWait: 4 })
+          if (s.round <= 2) say('p3teaseCo', {}, { maxWait: 9 })
           let saidTen = false
           countdown = window.setInterval(() => {
             const st = useDuel.getState()
@@ -99,23 +100,26 @@ export function DuelShow() {
           break
         case 'reveal': {
           const v = s.verdict!
-          preloadVoice(s.finalists.flatMap((r) => ['p3.right.1', 'p3.right.2', 'p3.wrong.1', 'p3.wrong.2', 'p3.champ'].map((k) => `${k}.${CAST[r].id}`)))
-          score.drumroll(VERDICT_AT - 0.1)
-          later(VERDICT_AT, () => {
-            const youGain = v.right ? v.guesser === ME : v.hider === ME
-            if (playing) score[youGain ? 'survive' : 'fall'](true)
+          const [a, b] = s.finalists
+          preloadVoice(s.finalists.flatMap((r) => ['cd.hit.1', 'cd.hit.2', 'p3.champ'].map((k) => `${k}.${CAST[r].id}`)))
+          score.drumroll(FIRE_AT - 0.1)
+          later(FIRE_AT, () => score.tick('seal'))
+          later(IMPACT_AT, () => {
+            const both = v.hit[a] && v.hit[b]
+            const none = !v.hit[a] && !v.hit[b]
+            if (playing) score[v.hit[ME] ? 'fall' : 'survive'](!none)
             else score.survive(false)
-            if (playing && v.guesser === ME) say(v.right ? 'p3youRight' : 'p3youWrong', {}, { maxWait: 1.2 })
-            else if (playing) say(v.right ? 'p3youCaught' : 'p3youFooled', {}, { maxWait: 1.2 })
-            else say(v.right ? 'p3right' : 'p3wrong', who(v.guesser), { maxWait: 1.2 })
+            if (both) say('p3both', {}, { maxWait: 1.2 })
+            else if (none) say('p3miss', {}, { maxWait: 1.2 })
+            else if (playing) say(v.hit[ME] ? 'p3youStruck' : 'p3youHit', {}, { maxWait: 1.2 })
+            else say('p3hit', who(opponentOf(s, v.hit[a] ? a : b)), { maxWait: 1.2 })
           })
-          later(TRANSFER_AT, () => score.tick('seal'))
           break
         }
         case 'results':
           if (final) {
             later(0.6, () => {
-              say(s.ending === 'empty' ? 'p3empty' : s.ending === 'coin' ? 'p3coin' : 'p3cap')
+              say(s.ending === 'knockout' ? 'p3knockout' : s.ending === 'coin' ? 'p3coin' : s.ending === 'sudden' ? 'p3suddenWin' : 'p3cap')
               if (s.champion === ME) say('p3youChamp', {}, { maxWait: 10 })
               else {
                 say('p3champ', who(s.champion!), { maxWait: 10 })

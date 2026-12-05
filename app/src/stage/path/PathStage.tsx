@@ -220,7 +220,7 @@ function drawPath(ctx: CanvasRenderingContext2D, time: number) {
     case 'results':
       if (st.advancing) {
         title(ctx, st.shownPath ? 'THE PATH, DECRYPTED' : '2 GO THROUGH', H * 0.2, 120, grad)
-        subtitle(ctx, st.advancing.includes(ME) ? 'YOU ARE THROUGH TO THE FINAL  ·  MARBLES DUEL' : 'THROUGH TO THE FINAL  ·  MARBLES DUEL', H * 0.38, '#8EE04A', 40)
+        subtitle(ctx, st.advancing.includes(ME) ? 'YOU ARE THROUGH TO THE FINAL  ·  COVER DUEL' : 'THROUGH TO THE FINAL  ·  COVER DUEL', H * 0.38, '#8EE04A', 40)
         board(ctx, H * 0.53, (s) => (st.advancing!.includes(s) ? 'THROUGH' : 'OUT'))
       } else {
         title(ctx, `ROUND ${st.round} DONE`, H * 0.2, 120, grad)

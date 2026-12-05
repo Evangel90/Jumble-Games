@@ -5,7 +5,7 @@ import type { CharacterHandle } from '../scene/characters/useCharacter'
 import type { Expression, GazeTarget } from '../scene/characters/life'
 import { ME, useRound } from './trapdoor/round'
 import { usePath } from './path/path'
-import { VERDICT_AT, useDuel } from './duel/duel'
+import { IMPACT_AT, opponentOf, useDuel } from './duel/duel'
 
 /**
  * What each contestant's face and eyes are doing, per game, derived from the public show
@@ -90,9 +90,9 @@ export function duelFace(seat: number, opponentHead: THREE.Vector3 | null): Face
       return { expr: 'tense', weight: 0.85, look: eye, head: 0.5 }
     case 'reveal': {
       const v = st.verdict
-      if (!v || now() - st.revealAt < VERDICT_AT) return { expr: 'tense', weight: 0.9, look: null }
-      const won = (seat === v.guesser) === v.right
-      return { expr: won ? 'joy' : 'sad', weight: 0.85, look: won ? eye : null, head: 0.4 }
+      if (!v || now() - st.revealAt < IMPACT_AT) return { expr: 'tense', weight: 0.9, look: eye, head: 0.5 }
+      if (v.hit[seat]) return { expr: 'sad', weight: 0.85, look: null }
+      return v.hit[opponentOf(st, seat)] ? { expr: 'joy', weight: 0.85, look: eye, head: 0.4 } : { expr: 'focus', weight: 0.6, look: eye, head: 0.4 }
     }
     case 'results':
       if (st.champion === null) return { expr: 'focus', weight: 0.5, look: eye, head: 0.4 }

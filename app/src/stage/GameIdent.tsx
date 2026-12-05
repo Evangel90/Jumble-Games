@@ -9,7 +9,7 @@ import './onair.css'
 const NAMES: Record<GameNo, { name: string; sub: string; color: string }> = {
   1: { name: 'TRAPDOOR FLOOR', sub: 'Game 1 · 8 players · 4 go through', color: '#ffd34d' },
   2: { name: 'HIDDEN PATH', sub: 'Game 2 · 4 players · 2 go through', color: '#38e1ff' },
-  3: { name: 'MARBLES DUEL', sub: 'The final · 2 players · 1 champion', color: '#ff3d8b' },
+  3: { name: 'COVER DUEL', sub: 'The final · 2 players · 1 champion', color: '#ff3d8b' },
 }
 
 export function GameIdent({ game, skipFirst = false }: { game: GameNo; skipFirst?: boolean }) {

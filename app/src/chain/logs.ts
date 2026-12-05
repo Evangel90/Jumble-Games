@@ -1,6 +1,6 @@
 import { decodeEventLog, pad, toHex, type Abi, type Address, type Hex, type Log } from 'viem'
 import { ADDR, publicClient } from './config'
-import { hiddenPathAbi, marblesDuelAbi, trapdoorFloorAbi, tournamentAbi } from './abi'
+import { hiddenPathAbi, coverDuelAbi, trapdoorFloorAbi, tournamentAbi } from './abi'
 
 /**
  * One poller per room: every game contract's events for this room, in chain order, grouped by
@@ -20,7 +20,7 @@ const SOURCES: { source: RoomEvent['source']; address: Address; abi: Abi }[] = [
   { source: 'tournament', address: ADDR.tournament, abi: tournamentAbi as Abi },
   { source: 'floor', address: ADDR.floor, abi: trapdoorFloorAbi as Abi },
   { source: 'path', address: ADDR.path, abi: hiddenPathAbi as Abi },
-  { source: 'duel', address: ADDR.duel, abi: marblesDuelAbi as Abi },
+  { source: 'duel', address: ADDR.duel, abi: coverDuelAbi as Abi },
 ]
 
 function decode(log: Log): RoomEvent | null {

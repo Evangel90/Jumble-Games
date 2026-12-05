@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { decodeEventLog, type Abi, type Address, type Hex } from 'viem'
 import { ADDR, DEPLOY_BLOCK, chainNow, publicClient } from './config'
-import { hiddenPathAbi, marblesDuelAbi, trapdoorFloorAbi, tournamentAbi } from './abi'
+import { coverDuelAbi, hiddenPathAbi, trapdoorFloorAbi, tournamentAbi } from './abi'
 import { RoomPoller, type RoomEvent } from './logs'
 import { burnerAccount, useSession } from './session'
 import { send, sendIdempotent, TxError } from './tx'
@@ -224,7 +224,7 @@ export function savedRoom(): bigint | null {
 const GAMES: { stage: number; address: Address; abi: Abi; phaseIndex: number; picking: number }[] = [
   { stage: 1, address: ADDR.floor, abi: trapdoorFloorAbi as Abi, phaseIndex: 0, picking: 1 },
   { stage: 2, address: ADDR.path, abi: hiddenPathAbi as Abi, phaseIndex: 0, picking: 1 },
-  { stage: 3, address: ADDR.duel, abi: marblesDuelAbi as Abi, phaseIndex: 0, picking: 2 },
+  { stage: 3, address: ADDR.duel, abi: coverDuelAbi as Abi, phaseIndex: 0, picking: 1 },
 ]
 const BENIGN = ['AlreadyFinalized', 'UnknownNonce', 'NothingPending', 'DeadlineNotPassed', 'NotPicking', 'NotPlaying', 'PickingClosed', 'PlayingClosed']
 

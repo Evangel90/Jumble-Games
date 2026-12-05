@@ -679,7 +679,48 @@
   100% { opacity: 0; }
 }
 
-/* Game 3: hide stepper and odd/even call buttons. */
+/* Game 3: the two cover pickers (hide behind / shoot at). */
+.cover-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cover-picks .stepper .cta.ghost {
+  padding: 10px 16px;
+  min-width: 84px;
+}
+.stepper-label {
+  font: 600 15px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #aab3c5;
+  min-width: 58px;
+}
+.cta.ghost.cover.on {
+  background: var(--seat, #ffd34d);
+  color: #0a0b10;
+  border-color: var(--seat, #ffd34d);
+}
+.cta.ghost.cover.shot.on {
+  background: #ff4d3d;
+  border-color: #ff4d3d;
+}
+.lives {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: middle;
+}
+.lives i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+}
+.lives i.on {
+  background: var(--seat, #fff);
+  box-shadow: 0 0 8px var(--seat, #fff);
+}
+/* Game 3 (first version): hide stepper and odd/even call buttons. */
 .stepper {
   display: flex;
   align-items: center;

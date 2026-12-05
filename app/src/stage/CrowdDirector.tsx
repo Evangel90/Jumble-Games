@@ -4,7 +4,7 @@ import { crowdReact, type CrowdKind } from './fx'
 import { useShow } from './show'
 import { ME, useRound } from './trapdoor/round'
 import { MISS_HANG, PROWS, usePath } from './path/path'
-import { VERDICT_AT, useDuel } from './duel/duel'
+import { IMPACT_AT, useDuel } from './duel/duel'
 
 /**
  * Tells the crowd what just happened, in whichever game is on screen. The crowd shader
@@ -93,8 +93,9 @@ export function CrowdDirector() {
         if (s.phase !== prev.phase) {
           onPhase(s.phase)
           if (s.phase === 'reveal' && s.verdict) {
-            const right = s.verdict.right
-            later(VERDICT_AT, () => (right ? react('cheer', 1) : gasp(0, 0.9)))
+            // A hit brings the house down; two misses get a groan.
+            const anyHit = Object.values(s.verdict.hit).some(Boolean)
+            later(IMPACT_AT, () => (anyHit ? react('cheer', 1) : gasp(0, 0.9)))
           }
           if (s.phase === 'results') {
             if (s.champion !== null) finale()

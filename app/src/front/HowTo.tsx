@@ -17,9 +17,9 @@ const GAMES = [
   },
   {
     n: 3,
-    name: 'Marbles Duel',
+    name: 'Cover Duel',
     who: 'The final · 2 players',
-    text: 'Ten marbles each, in pouches nobody else can read. One hides 1–10 marbles, the other calls odd or even, and both moves are sealed at the same time. Right: take them. Wrong: pay them. Empty pouch loses; after 6 rounds the bigger pouch is champion.',
+    text: 'Three covers and three lives each. Every round both finalists seal a cover to hide behind and a cover to shoot at, at the same time; then both stand and fire. A shot at the right cover costs a life. From round 5 a cover on each side comes down. Three hits and you are out; after 8 rounds more lives wins.',
   },
 ]
 

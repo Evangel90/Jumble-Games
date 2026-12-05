@@ -67,6 +67,21 @@ export async function encryptU8(contract: Address, value: number) {
   return { handle: r.encryptedValues[0] as Hex, proof: r.inputProof }
 }
 
+/** Two euint8 values under one input proof (Game 3: the cover to hide behind and the cover to shoot at). */
+export async function encryptU8Pair(contract: Address, a: number, b: number) {
+  const r = await retry(() =>
+    get().encrypt({
+      values: [
+        { type: 'euint8', value: BigInt(a) },
+        { type: 'euint8', value: BigInt(b) },
+      ],
+      contractAddress: contract,
+      userAddress: burnerAccount().address,
+    }),
+  )
+  return { handles: [r.encryptedValues[0] as Hex, r.encryptedValues[1] as Hex] as const, proof: r.inputProof }
+}
+
 export async function encryptBool(contract: Address, value: boolean) {
   const r = await retry(() =>
     get().encrypt({ values: [{ type: 'ebool', value }], contractAddress: contract, userAddress: burnerAccount().address }),

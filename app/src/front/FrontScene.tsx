@@ -231,7 +231,7 @@ function drawFront(ctx: CanvasRenderingContext2D, time: number) {
   } else {
     title(ctx, 'MEET THE PLAYERS', H * 0.24, 120, '#ffffff')
     glyphRow(ctx, H * 0.46, 120, (s) => (f.view === 'lobby' ? (f.taken.includes(s) ? 'lit' : 'dim') : s === f.focus ? 'lit' : 'dim'))
-    subtitle(ctx, 'TRAPDOOR FLOOR  ›  HIDDEN PATH  ›  MARBLES DUEL', H * 0.86, '#ffd34d', 44)
+    subtitle(ctx, 'TRAPDOOR FLOOR  ›  HIDDEN PATH  ›  COVER DUEL', H * 0.86, '#ffd34d', 44)
   }
 }
 

@@ -8,7 +8,7 @@ export const CHAIN = sepolia
 
 interface Deployments {
   chainId: number
-  contracts: Record<'Tournament' | 'TrapdoorFloor' | 'HiddenPath' | 'MarblesDuel', { address: string; block?: number }>
+  contracts: Record<'Tournament' | 'TrapdoorFloor' | 'HiddenPath' | 'CoverDuel', { address: string; block?: number }>
 }
 
 const d = deployments as unknown as Deployments
@@ -16,7 +16,7 @@ export const ADDR = {
   tournament: d.contracts.Tournament.address as Address,
   floor: d.contracts.TrapdoorFloor.address as Address,
   path: d.contracts.HiddenPath.address as Address,
-  duel: d.contracts.MarblesDuel.address as Address,
+  duel: d.contracts.CoverDuel.address as Address,
 }
 /** Earliest block worth scanning for room events. */
 export const DEPLOY_BLOCK = BigInt(Math.min(...Object.values(d.contracts).map((c) => c.block ?? 0)))

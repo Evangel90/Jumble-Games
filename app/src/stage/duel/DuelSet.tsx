@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { duelFace, useFace } from '../faces'
@@ -7,29 +7,39 @@ import { useCharacter, type ClipId } from '../../scene/characters/useCharacter'
 import { drawGlyph } from '../../scene/jumbler/seats'
 import { flash, fx } from '../fx'
 import { CAST, ME } from '../trapdoor/round'
-import { START_MARBLES, TRANSFER_AT, VERDICT_AT, display, useDuel, type Call } from './duel'
+import { FIRE_AT, IMPACT_AT, RISE_AT, START_LIVES, livesShown, opponentOf, standing, useDuel, type Verdict } from './duel'
 
 /**
- * The final's set: a glass table under one spotlight. Each finalist has a jar (their pouch),
- * a vault (where the hider seals marbles) and two call buttons. Side +1 is the near side
- * (finalists[0], you when you're in it), −1 the far side.
+ * The final's set (D41): two rows of three barricades facing each other across the platform.
+ * finalists[0] takes the +Z row (side = 1), the other the −Z row (side = −1).
+ *
+ * What a browser can't know, it doesn't show: an opponent's cover is encrypted until the
+ * reveal, so while they choose they're a backlit figure ducking between their covers (a tease,
+ * not information), and once they seal they drop out of sight. Your own finalist goes where
+ * you send them.
  */
-export const TABLE_Y = 0.98
-export const TABLE_HW = 1.25
-export const TABLE_HD = 1.55
-export const STAND_Z = 2.0
-const MARBLE_R = 0.045
-const TOTAL = START_MARBLES * 2
+export const GAP = 1.5
+/** Covers stand a full arm-and-blaster's length in front of the finalists. */
+export const COVER_Z = 2.15
+export const STAND_Z = 3.25
+const COVER_W = 1.2
+const COVER_H = 1.25
+const COVER_D = 0.22
+const MUZZLE_Y = 1.4
+const MUZZLE_FWD = 0.62
 
 export const sideOf = (seat: number) => (useDuel.getState().finalists[0] === seat ? 1 : -1)
-export const jarAt = (s: number) => new THREE.Vector3(s * 0.78, TABLE_Y, s * 1.02)
-export const vaultAt = (s: number) => new THREE.Vector3(0, TABLE_Y, s * 0.92)
-const buttonAt = (s: number, call: Call) => new THREE.Vector3(-s * (call === 'odd' ? 0.88 : 0.52), TABLE_Y, s * 1.22)
-/** Faces of the finalists, for the camera. */
+export const slotX = (slot: number) => (slot - 1) * GAP
+/** Faces of the finalists standing at the middle of their row, for the camera. */
 export const faceAt = (s: number) => new THREE.Vector3(0, 1.58, s * STAND_Z)
 
 const now = () => performance.now() / 1000
 const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k))
+/** Deterministic 0..1 from a few integers (splat placement, burst directions). */
+const rnd = (a: number, b = 0, c = 0) => {
+  const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453
+  return x - Math.floor(x)
+}
 
 function canvasTex(w: number, h: number) {
   const canvas = document.createElement('canvas')
@@ -40,59 +50,16 @@ function canvasTex(w: number, h: number) {
   return { canvas, ctx: canvas.getContext('2d')!, tex }
 }
 
-// ---- the table and stage ------------------------------------------------------------------
-function Table() {
-  const edge = useRef<THREE.MeshBasicMaterial>(null)
-  useFrame(() => {
-    if (edge.current) edge.current.color.setRGB(0.25 + 0.5 * fx.light, 0.7 + 0.4 * fx.light, 1.4)
-  })
-  const w = TABLE_HW * 2
-  const d = TABLE_HD * 2
-  return (
-    <group>
-      {/* Glass top with a lit rim. */}
-      <mesh position={[0, TABLE_Y - 0.025, 0]} receiveShadow>
-        <boxGeometry args={[w, 0.05, d]} />
-        <meshPhysicalMaterial color="#0d1a2c" metalness={0.2} roughness={0.38} transparent opacity={0.62} />
-      </mesh>
-      {[-1, 1].map((sx) => (
-        <mesh key={`x${sx}`} position={[(sx * w) / 2, TABLE_Y - 0.025, 0]}>
-          <boxGeometry args={[0.02, 0.055, d]} />
-          <meshBasicMaterial ref={sx === 1 ? edge : undefined} color="#5fd8ff" toneMapped={false} />
-        </mesh>
-      ))}
-      {[-1, 1].map((sz) => (
-        <mesh key={`z${sz}`} position={[0, TABLE_Y - 0.025, (sz * d) / 2]}>
-          <boxGeometry args={[w, 0.055, 0.02]} />
-          <meshBasicMaterial color="#5fd8ff" toneMapped={false} />
-        </mesh>
-      ))}
-      {/* Centre line: the two halves of the duel. */}
-      <mesh position={[0, TABLE_Y + 0.002, 0]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[w * 0.94, 0.012]} />
-        <meshBasicMaterial color="#ffd34d" toneMapped={false} transparent opacity={0.7} />
-      </mesh>
-      {/* Pedestal. */}
-      <mesh position={[0, TABLE_Y / 2 - 0.05, 0]} castShadow>
-        <cylinderGeometry args={[0.32, 0.55, TABLE_Y - 0.1, 6]} />
-        <meshStandardMaterial color="#14161f" metalness={0.85} roughness={0.3} />
-      </mesh>
-      <mesh position={[0, TABLE_Y * 0.62, 0]}>
-        <cylinderGeometry args={[0.4, 0.4, 0.025, 6]} />
-        <meshBasicMaterial color="#38e1ff" toneMapped={false} />
-      </mesh>
-    </group>
-  )
-}
-
+// ---- the platform -------------------------------------------------------------------------
 function Platform() {
   const ring = useRef<THREE.MeshBasicMaterial>(null)
+  const line = useRef<THREE.MeshBasicMaterial>(null)
   useFrame(({ clock }) => {
-    if (!ring.current) return
     const st = useDuel.getState()
     const dark = st.phase === 'stepping' || st.phase === 'checking'
     const pulse = dark ? 0.5 + 0.5 * Math.sin(clock.elapsedTime * 3) : 1
-    ring.current.color.setRGB(1.6 * pulse, 0.9 * pulse, 0.25 * pulse)
+    ring.current?.color.setRGB(1.6 * pulse, 0.9 * pulse, 0.25 * pulse)
+    line.current?.color.setRGB(0.25 + fx.flash, 0.9 * pulse + fx.flash, 1.1 * pulse + fx.flash)
   })
   return (
     <group>
@@ -101,16 +68,17 @@ function Platform() {
         <meshStandardMaterial color="#0d0f16" metalness={0.7} roughness={0.35} />
       </mesh>
       <mesh position={[0, 0.002, 0]} rotation-x={-Math.PI / 2} receiveShadow>
-        <ringGeometry args={[3.0, 4.25, 64]} />
-        <meshStandardMaterial color="#151822" metalness={0.6} roughness={0.25} />
+        <circleGeometry args={[4.25, 64]} />
+        <meshStandardMaterial color="#151822" metalness={0.6} roughness={0.28} />
       </mesh>
       <mesh position={[0, 0.004, 0]} rotation-x={-Math.PI / 2}>
         <ringGeometry args={[4.2, 4.3, 96]} />
         <meshBasicMaterial ref={ring} color="#ffb020" toneMapped={false} />
       </mesh>
-      <mesh position={[0, 0.004, 0]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[2.95, 3.0, 96]} />
-        <meshBasicMaterial color="#38e1ff" toneMapped={false} transparent opacity={0.5} />
+      {/* No man's land: the line the paint crosses. */}
+      <mesh position={[0, 0.006, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[7.6, 0.06]} />
+        <meshBasicMaterial ref={line} color="#38e1ff" toneMapped={false} />
       </mesh>
       {/* The arena floor around the stage. */}
       <mesh position={[0, -0.6, 0]} rotation-x={-Math.PI / 2} receiveShadow>
@@ -121,462 +89,149 @@ function Platform() {
   )
 }
 
-// ---- vaults ---------------------------------------------------------------------------------
-const VW = 0.56
-const VD = 0.3
-const VH = 0.13
-const steel = new THREE.MeshStandardMaterial({ color: '#2a2f3d', metalness: 0.9, roughness: 0.28 })
+// ---- covers -------------------------------------------------------------------------------
+const MAX_SPLATS = 6
+/** Shots that landed on this cover (a miss: the opponent wasn't behind it). */
+function splatsOn(history: Verdict[], current: Verdict | null, landed: boolean, seat: number, opp: number, slot: number) {
+  const all = current && landed ? [...history.filter((v) => v.round !== current.round), current] : history
+  return all.filter((v) => v.shot[opp] === slot && !v.hit[seat]).slice(-MAX_SPLATS)
+}
 
-function Vault({ seat, side }: { seat: number; side: number }) {
-  const lid = useRef<THREE.Group>(null)
-  const seam = useRef<THREE.MeshBasicMaterial>(null)
-  const lidOpen = useRef(0)
-  const at = useMemo(() => vaultAt(side), [side])
+function Cover({ seat, side, slot }: { seat: number; side: number; slot: number }) {
+  const body = useRef<THREE.Group>(null)
+  const top = useRef<THREE.MeshBasicMaterial>(null)
+  const target = useRef<THREE.Mesh>(null)
+  const splats = useRef<(THREE.Mesh | null)[]>([])
+  const fall = useRef(0)
+  const seatColor = useMemo(() => new THREE.Color(CAST[seat].color), [seat])
   useFrame(({ clock }, dtRaw) => {
     const dt = Math.min(dtRaw, 0.1)
     const st = useDuel.getState()
-    const d = display(st)
-    const mineOpen = seat === ME && st.hider === ME && st.phase === 'choosing' && !st.locked[ME]
-    const want = st.phase === 'reveal' ? d.open[seat] : mineOpen ? 1 : 0
-    lidOpen.current += (want - lidOpen.current) * (1 - Math.exp(-dt * 9))
-    if (lid.current) lid.current.rotation.x = -side * lidOpen.current * 1.95
-    if (!seam.current) return
-    // Seam light: dim idle, cyan once sealed, pulsing while the chain works, then the verdict.
-    const isHider = st.hider === seat
-    const sealed = isHider && st.locked[seat] && (st.phase === 'choosing' || st.phase === 'stepping' || st.phase === 'checking')
-    const v = st.verdict
-    const k = now() - st.revealAt
-    if (st.phase === 'reveal' && v && v.hider === seat && k >= VERDICT_AT) {
-      // From the hider's side: green when the guess was wrong (they keep and win).
-      if (v.right) seam.current.color.setRGB(2.2, 0.35, 0.5)
-      else seam.current.color.setRGB(0.5, 2.2, 0.4)
-    } else if (sealed) {
-      const p = st.phase === 'checking' ? 0.55 + 0.45 * Math.sin(clock.elapsedTime * 6) : 1
-      seam.current.color.setRGB(0.2 * p, 1.6 * p, 2.2 * p)
-    } else if (isHider && st.phase === 'choosing') {
-      const p = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 2.5)
-      seam.current.color.setRGB(1.4 * p + 0.2, 1.0 * p + 0.15, 0.2)
-    } else seam.current.color.setRGB(0.12, 0.14, 0.2)
-  })
-  const wall = 0.022
-  return (
-    <group position={at}>
-      <mesh position={[0, 0.012, 0]} material={steel} receiveShadow castShadow>
-        <boxGeometry args={[VW, 0.024, VD]} />
-      </mesh>
-      {/* Felt tray so the marbles read. */}
-      <mesh position={[0, 0.025, 0]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[VW - 0.05, VD - 0.05]} />
-        <meshStandardMaterial color="#3a0f24" emissive={CAST[seat].color} emissiveIntensity={0.12} roughness={0.95} />
-      </mesh>
-      {[-1, 1].map((sx) => (
-        <mesh key={`w${sx}`} position={[(sx * (VW - wall)) / 2, VH / 2, 0]} material={steel} castShadow>
-          <boxGeometry args={[wall, VH, VD]} />
-        </mesh>
-      ))}
-      {[-1, 1].map((sz) => (
-        <mesh key={`d${sz}`} position={[0, VH / 2, (sz * (VD - wall)) / 2]} material={steel} castShadow>
-          <boxGeometry args={[VW, VH, wall]} />
-        </mesh>
-      ))}
-      {/* Lid, hinged on the far edge from its owner. */}
-      <group ref={lid} position={[0, VH, -side * (VD / 2)]}>
-        <mesh position={[0, 0.013, side * (VD / 2 + 0.005)]} material={steel} castShadow>
-          <boxGeometry args={[VW + 0.02, 0.026, VD + 0.02]} />
-        </mesh>
-        <mesh position={[0, 0.027, side * (VD / 2 + 0.005)]} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[VW * 0.5, 0.02]} />
-          <meshBasicMaterial color="#ffd34d" toneMapped={false} transparent opacity={0.8} />
-        </mesh>
-      </group>
-      {/* Seam light around the rim. */}
-      <mesh position={[0, VH + 0.001, 0]} rotation-x={-Math.PI / 2} scale={[(VW / 2 + 0.012) / 0.2135, (VD / 2 + 0.012) / 0.2135, 1]}>
-        <ringGeometry args={[0.3, 0.309, 4, 1, Math.PI / 4]} />
-        <meshBasicMaterial ref={seam} color="#223" toneMapped={false} />
-      </mesh>
-    </group>
-  )
-}
-
-// ---- jars ---------------------------------------------------------------------------------
-const JAR_R = 0.19
-const JAR_H = 0.36
-
-function labelTexture() {
-  return canvasTex(256, 128)
-}
-
-function Jar({ seat, side }: { seat: number; side: number }) {
-  const at = useMemo(() => jarAt(side), [side])
-  const label = useMemo(labelTexture, [])
-  const last = useRef('')
-  const glass = useRef<THREE.MeshPhysicalMaterial>(null)
-  useFrame(() => {
-    const st = useDuel.getState()
-    const visible = seat === ME
-    if (glass.current) {
-      glass.current.opacity = visible ? 0.22 : 0.88
-      glass.current.roughness = visible ? 0.05 : 0.9
-    }
-    const n = display(st).jar[seat] ?? 0
-    const text = visible ? String(n) : '?'
-    if (text === last.current) return
-    last.current = text
-    const { ctx, canvas, tex } = label
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    ctx.font = '700 96px "Barlow Condensed", sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.shadowColor = CAST[seat].color
-    ctx.shadowBlur = 18
-    ctx.fillStyle = '#ffffff'
-    ctx.fillText(text, 128, 68)
-    tex.needsUpdate = true
-  })
-  return (
-    <group position={at}>
-      <mesh position={[0, JAR_H / 2, 0]}>
-        <cylinderGeometry args={[JAR_R, JAR_R * 0.92, JAR_H, 32, 1, true]} />
-        <meshPhysicalMaterial
-          ref={glass}
-          color={seat === ME ? '#cfe8ff' : '#b8c2d8'}
-          metalness={0}
-          roughness={0.05}
-          transparent
-          opacity={0.22}
-          side={THREE.DoubleSide}
-          clearcoat={1}
-          depthWrite={false}
-        />
-      </mesh>
-      <mesh position={[0, 0.012, 0]}>
-        <cylinderGeometry args={[JAR_R * 0.95, JAR_R * 0.95, 0.024, 32]} />
-        <meshStandardMaterial color={CAST[seat].color} emissive={CAST[seat].color} emissiveIntensity={0.6} metalness={0.5} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, JAR_H, 0]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[JAR_R - 0.012, JAR_R + 0.008, 32]} />
-        <meshBasicMaterial color={CAST[seat].color} toneMapped={false} side={THREE.DoubleSide} />
-      </mesh>
-      <sprite position={[0, JAR_H + 0.2, 0]} scale={[0.36, 0.18, 1]}>
-        <spriteMaterial map={label.tex} transparent toneMapped={false} depthWrite={false} />
-      </sprite>
-    </group>
-  )
-}
-
-// ---- call buttons -------------------------------------------------------------------------
-function CallButton({ seat, side, call }: { seat: number; side: number; call: Call }) {
-  const at = useMemo(() => buttonAt(side, call), [side, call])
-  const cap = useRef<THREE.Mesh>(null)
-  const mat = useRef<THREE.MeshStandardMaterial>(null)
-  const tex = useMemo(() => {
-    const t = canvasTex(256, 256)
-    t.ctx.font = '700 92px "Barlow Condensed", sans-serif'
-    t.ctx.textAlign = 'center'
-    t.ctx.textBaseline = 'middle'
-    t.ctx.fillStyle = '#0a0b10'
-    t.ctx.fillText(call.toUpperCase(), 128, 132)
-    t.tex.needsUpdate = true
-    return t.tex
-  }, [call])
-  useFrame(({ clock }) => {
-    const st = useDuel.getState()
-    const guessing = st.guesser === seat && (st.phase === 'choosing' || st.phase === 'stepping' || st.phase === 'checking')
-    // Only you see your own choice; the other side's buttons stay neutral.
-    const chosen = seat === ME && st.myCall === call
-    const pressed = chosen && st.locked[ME]
-    const shown = st.phase === 'reveal' && st.verdict?.guesser === seat && st.verdict.call === call && now() - st.revealAt >= VERDICT_AT - 0.4
-    if (cap.current) cap.current.position.y = pressed || shown ? 0.035 : 0.06
-    if (mat.current) {
-      const pulse = guessing && seat === ME && !st.locked[ME] && !chosen ? 0.35 + 0.25 * Math.sin(clock.elapsedTime * 4) : 0
-      mat.current.emissiveIntensity = (chosen || shown ? 1.4 : guessing ? 0.25 : 0.05) + pulse
-    }
-  })
-  return (
-    <group position={at}>
-      <mesh position={[0, 0.015, 0]} material={steel}>
-        <cylinderGeometry args={[0.13, 0.14, 0.03, 32]} />
-      </mesh>
-      <mesh
-        ref={cap}
-        position={[0, 0.06, 0]}
-        onClick={(e) => {
-          e.stopPropagation()
-          if (seat === ME) useDuel.getState().setCall(call)
-        }}
-      >
-        <cylinderGeometry args={[0.105, 0.11, 0.05, 32]} />
-        <meshStandardMaterial
-          ref={mat}
-          attach="material"
-          color={call === 'odd' ? '#ff3d8b' : '#38e1ff'}
-          emissive={call === 'odd' ? '#ff3d8b' : '#38e1ff'}
-          metalness={0.3}
-          roughness={0.35}
-        />
-        <mesh position={[0, 0.0262, 0]} rotation={[-Math.PI / 2, 0, side > 0 ? 0 : Math.PI]}>
-          <planeGeometry args={[0.17, 0.17]} />
-          <meshBasicMaterial map={tex} transparent toneMapped={false} />
-        </mesh>
-      </mesh>
-    </group>
-  )
-}
-
-// ---- the marbles --------------------------------------------------------------------------
-type Box = 'jar' | 'vault'
-interface Marble {
-  box: Box
-  owner: number
-  slot: number
-  from: THREE.Vector3
-  pos: THREE.Vector3
-  start: number
-  dur: number
-  /** Visible at the start / end of the current flight. */
-  seeFrom: boolean
-}
-
-const PALETTE = ['#ff3d8b', '#38e1ff', '#ffd34d', '#8EE04A', '#9A6BFF', '#ff7a3d', '#e9e4d8', '#1FD1C1']
-
-function slotPos(box: Box, owner: number, slot: number, out: THREE.Vector3) {
-  const s = sideOf(owner)
-  if (box === 'jar') {
-    const c = jarAt(s)
-    const layer = Math.floor(slot / 7)
-    const j = slot % 7
-    const a = (j - 1) * (Math.PI / 3) + layer * 0.52
-    const r = j === 0 ? 0 : 0.1
-    return out.set(c.x + Math.cos(a) * r, c.y + MARBLE_R + 0.026 + layer * 0.078, c.z + Math.sin(a) * r)
-  }
-  const c = vaultAt(s)
-  const row = Math.floor(slot / 5)
-  const col = slot % 5
-  return out.set(c.x + (col - 2) * 0.098, c.y + 0.025 + MARBLE_R, c.z + s * (row - 0.5) * 0.1)
-}
-
-/** Can you see inside this container right now? */
-function seeInside(box: Box, owner: number) {
-  const st = useDuel.getState()
-  if (!st.finalists.includes(ME)) return false
-  if (owner === ME) return true
-  if (box === 'vault') return st.phase === 'reveal' && display(st).open[owner] > 0.25
-  return false
-}
-
-function Marbles() {
-  const mesh = useRef<THREE.InstancedMesh>(null)
-  const geo = useMemo(() => new THREE.SphereGeometry(MARBLE_R, 20, 14), [])
-  const mat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({ roughness: 0.08, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#ffffff', emissiveIntensity: 0.08 }),
-    [],
-  )
-  const marbles = useRef<Marble[]>([])
-  const game = useRef(-1)
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), c: new THREE.Color() }), [])
-
-  useFrame(({ clock }) => {
-    const im = mesh.current
-    if (!im) return
-    const st = useDuel.getState()
+    const opp = opponentOf(st, seat)
     const t = now()
-    const [a, b] = st.finalists
-    // New game: 10 in each jar.
-    if (game.current !== st.game * 1000 + a * 10 + b || st.phase === 'loading') {
-      game.current = st.game * 1000 + a * 10 + b
-      marbles.current = Array.from({ length: TOTAL }, (_, i) => {
-        const owner = i < START_MARBLES ? a : b
-        const slot = i % START_MARBLES
-        const pos = slotPos('jar', owner, slot, new THREE.Vector3())
-        return { box: 'jar' as Box, owner, slot, from: pos.clone(), pos, start: 0, dur: 0, seeFrom: false }
-      })
-      for (let i = 0; i < TOTAL; i++) {
-        tmp.c.set(PALETTE[i % PALETTE.length])
-        im.setColorAt(i, tmp.c)
-      }
-      if (im.instanceColor) im.instanceColor.needsUpdate = true
+    // Destroyed: it tips forward into no man's land and goes dark.
+    const broken = st.broken[seat] === slot
+    const was = fall.current
+    fall.current = broken ? Math.min(1, fall.current + dt / 0.7) : 0
+    if (broken && was === 0) flash(0.5)
+    if (body.current) {
+      const f = ease(fall.current)
+      body.current.rotation.x = -side * f * (Math.PI / 2 - 0.06)
+      body.current.position.y = -f * 0.02
     }
-    const ms = marbles.current
-    // ---- route marbles so every container holds what it should ------------------------------
-    const d = display(st, t)
-    const want = (box: Box, owner: number) => (box === 'jar' ? d.jar[owner] : d.vault[owner]) ?? 0
-    const keys: [Box, number][] = [
-      ['jar', a],
-      ['vault', a],
-      ['jar', b],
-      ['vault', b],
-    ]
-    const inBox = (box: Box, owner: number) => ms.filter((m) => m.box === box && m.owner === owner)
-    const surplus: Marble[] = []
-    const deficit: [Box, number, number][] = []
-    for (const [box, owner] of keys) {
-      const have = inBox(box, owner)
-      const diff = have.length - want(box, owner)
-      if (diff > 0) surplus.push(...have.sort((x, y) => y.slot - x.slot).slice(0, diff))
-      else if (diff < 0) deficit.push([box, owner, -diff])
+    const pending = st.phase === 'choosing' || st.phase === 'stepping' || st.phase === 'checking'
+    // Your own choice glows in your colour; nobody else's is known.
+    const mine = seat === ME && pending && st.myHide === slot
+    const glow = broken ? 0.04 : mine ? 2.2 + 0.5 * Math.sin(clock.elapsedTime * 5) : 0.55
+    top.current?.color.copy(seatColor).multiplyScalar(glow)
+    if (target.current) {
+      const aimed = opp === ME && pending && st.myShot === slot && !broken
+      target.current.visible = aimed
+      target.current.rotation.z = clock.elapsedTime * 0.9
     }
-    let wave = 0
-    for (const [box, owner, n] of deficit) {
-      for (let k = 0; k < n && surplus.length; k++) {
-        const m = surplus.shift()!
-        const used = new Set(inBox(box, owner).map((x) => x.slot))
-        let slot = 0
-        while (used.has(slot)) slot++
-        m.seeFrom = seeInside(m.box, m.owner)
-        m.from.copy(m.pos)
-        m.box = box
-        m.owner = owner
-        m.slot = slot
-        m.start = t + wave * 0.075
-        m.dur = 0.5 + m.from.distanceTo(slotPos(box, owner, slot, tmp.p)) * 0.28
-        wave++
-      }
-    }
-    // ---- draw ----------------------------------------------------------------------------
-    for (let i = 0; i < ms.length; i++) {
-      const m = ms[i]
-      const to = slotPos(m.box, m.owner, m.slot, tmp.p)
-      const seeTo = seeInside(m.box, m.owner)
-      let scale: number
-      const k = m.dur > 0 ? (t - m.start) / m.dur : 1
-      if (k < 1) {
-        const e = ease(Math.max(0, k))
-        const dist = m.from.distanceTo(to)
-        m.pos.lerpVectors(m.from, to, e)
-        m.pos.y += Math.sin(Math.PI * Math.max(0, k)) * (0.25 + dist * 0.22)
-        // Pop out of / into a container you can't see inside.
-        const vis = (m.seeFrom ? 1 : ease(k * 4)) * (seeTo ? 1 : ease((1 - k) * 4))
-        scale = m.seeFrom || seeTo ? vis : 0
-      } else {
-        m.pos.copy(to)
-        // Settled marbles wobble a touch while the vault is open.
-        if (m.box === 'vault') m.pos.y += Math.abs(Math.sin(clock.elapsedTime * 5 + i)) * 0.004
-        scale = seeTo ? 1 : 0
-      }
-      tmp.s.setScalar(Math.max(0.0001, scale))
-      tmp.q.setFromEuler(new THREE.Euler(clock.elapsedTime * 0.3 + i, i, 0))
-      tmp.m.compose(m.pos, tmp.q, tmp.s)
-      im.setMatrixAt(i, tmp.m)
-    }
-    im.instanceMatrix.needsUpdate = true
+    const landed = st.phase === 'reveal' && t - st.revealAt >= IMPACT_AT
+    const list = broken ? [] : splatsOn(st.history, st.verdict, landed || st.phase === 'results', seat, opp, slot)
+    splats.current.forEach((m, i) => {
+      if (!m) return
+      const v = list[i]
+      m.visible = !!v
+      if (!v) return
+      const fresh = v === st.verdict && st.phase === 'reveal' ? ease((t - st.revealAt - IMPACT_AT) / 0.18) : 1
+      const r = (0.17 + 0.1 * rnd(v.round, slot, 1)) * (0.4 + 0.6 * fresh)
+      m.scale.set(r * (0.85 + 0.4 * rnd(v.round, slot, 2)), r, 1)
+      m.position.set((rnd(v.round, slot, 3) - 0.5) * 0.7, 0.55 + rnd(v.round, slot, 4) * 0.5, COVER_D / 2 + 0.004 + i * 0.002)
+      m.rotation.z = rnd(v.round, slot, 5) * 6.28
+    })
   })
-  return <instancedMesh ref={mesh} args={[geo, mat, TOTAL]} castShadow frustumCulled={false} />
-}
-
-/** Spectators can't see a single marble: an anonymous glow flows to whoever gained. */
-function CipherFlow() {
-  const mesh = useRef<THREE.InstancedMesh>(null)
-  const geo = useMemo(() => new THREE.SphereGeometry(0.05, 12, 8), [])
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3() }), [])
-  useFrame(() => {
-    const im = mesh.current
-    if (!im) return
-    const st = useDuel.getState()
-    const v = st.verdict
-    const k = now() - st.revealAt - TRANSFER_AT
-    const on = !st.finalists.includes(ME) && st.phase === 'reveal' && v && k >= 0 && k < 1.6
-    for (let i = 0; i < 8; i++) {
-      if (!on || !v) {
-        tmp.m.makeScale(0.0001, 0.0001, 0.0001)
-      } else {
-        const from = v.right ? vaultAt(sideOf(v.hider)) : jarAt(sideOf(v.guesser))
-        const to = jarAt(sideOf(v.right ? v.guesser : v.hider))
-        const e = Math.min(1, Math.max(0, (k - i * 0.08) / 0.9))
-        tmp.p.lerpVectors(from, to, ease(e))
-        tmp.p.y += 0.15 + Math.sin(Math.PI * e) * 0.5
-        const s = e > 0 && e < 1 ? 1 : 0.0001
-        tmp.m.makeScale(s, s, s).setPosition(tmp.p)
-      }
-      im.setMatrixAt(i, tmp.m)
-    }
-    im.instanceMatrix.needsUpdate = true
-  })
+  const oppColor = useDuel((s) => CAST[opponentOf(s, seat)].color)
+  // The front faces the middle of the platform.
   return (
-    <instancedMesh ref={mesh} args={[geo, undefined, 8]} frustumCulled={false}>
-      <meshBasicMaterial color="#38e1ff" toneMapped={false} />
-    </instancedMesh>
+    <group position={[slotX(slot), 0, side * COVER_Z]} rotation-y={side > 0 ? Math.PI : 0}>
+      <group ref={body}>
+        <mesh position={[0, COVER_H / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[COVER_W, COVER_H, COVER_D]} />
+          <meshStandardMaterial color="#1a1e2a" metalness={0.75} roughness={0.32} />
+        </mesh>
+        {/* Feet. */}
+        {[-1, 1].map((k) => (
+          <mesh key={k} position={[k * (COVER_W / 2 - 0.12), 0.04, 0]} castShadow>
+            <boxGeometry args={[0.16, 0.08, 0.62]} />
+            <meshStandardMaterial color="#0e1017" metalness={0.8} roughness={0.3} />
+          </mesh>
+        ))}
+        {/* Hazard chevrons on the front. */}
+        {[0.28, 0.5].map((y) => (
+          <mesh key={y} position={[0, y, COVER_D / 2 + 0.002]}>
+            <planeGeometry args={[COVER_W - 0.16, 0.05]} />
+            <meshBasicMaterial color="#2a3142" toneMapped={false} />
+          </mesh>
+        ))}
+        {/* The owner's colour along the top edge. */}
+        <mesh position={[0, COVER_H + 0.02, 0]}>
+          <boxGeometry args={[COVER_W, 0.04, COVER_D + 0.02]} />
+          <meshBasicMaterial ref={top} color={CAST[seat].color} toneMapped={false} />
+        </mesh>
+        {/* Your target. */}
+        <mesh ref={target} position={[0, COVER_H * 0.56, COVER_D / 2 + 0.03]} visible={false}>
+          <ringGeometry args={[0.24, 0.3, 4, 1]} />
+          <meshBasicMaterial color="#ff4d3d" toneMapped={false} side={THREE.DoubleSide} />
+        </mesh>
+        {Array.from({ length: MAX_SPLATS }, (_, i) => (
+          <mesh key={i} ref={(m) => void (splats.current[i] = m)} visible={false}>
+            <circleGeometry args={[1, 18]} />
+            <meshBasicMaterial color={oppColor} toneMapped={false} />
+          </mesh>
+        ))}
+      </group>
+    </group>
   )
 }
 
-// ---- the call / verdict hologram over the table ------------------------------------------
-const GLYPHS = '0123456789ABCDEF#$%&*+=<>?'
-function Hologram() {
-  const { ctx, canvas, tex } = useMemo(() => canvasTex(512, 256), [])
-  const sprite = useRef<THREE.Sprite>(null)
-  const last = useRef('')
-  const flashed = useRef('')
-  useFrame(({ clock }) => {
+// ---- backlight ----------------------------------------------------------------------------
+/** A light wall behind a row. A finalist who hasn't sealed yet moves in front of it as a dark figure. */
+function Backlight({ seat, side }: { seat: number; side: number }) {
+  const mat = useRef<THREE.MeshBasicMaterial>(null)
+  const color = useMemo(() => new THREE.Color(CAST[seat].color), [seat])
+  const tex = useMemo(() => {
+    const { ctx, canvas, tex: t } = canvasTex(256, 64)
+    const g = ctx.createLinearGradient(0, 0, 0, canvas.height)
+    g.addColorStop(0, '#404040')
+    g.addColorStop(0.55, '#ffffff')
+    g.addColorStop(1, '#8a8a8a')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'
+    for (let x = 0; x < canvas.width; x += 16) ctx.fillRect(x, 0, 2, canvas.height)
+    t.needsUpdate = true
+    return t
+  }, [])
+  // The near wall stays low so the camera behind it sees the floor.
+  const h = side > 0 ? 0.45 : 1.9
+  const level = useRef(0.5)
+  useFrame(({ clock }, dt) => {
     const st = useDuel.getState()
-    const v = st.verdict
-    const k = now() - st.revealAt
-    let head = ''
-    let sub = ''
-    let color = '#ffffff'
-    let scramble = false
-    const playing = st.finalists.includes(ME)
-    if (st.phase === 'stepping' || st.phase === 'checking') {
-      scramble = true
-      sub = 'ENCRYPTED'
-      color = '#38e1ff'
-    } else if (st.phase === 'reveal' && v) {
-      if (k < VERDICT_AT) {
-        head = `${v.call.toUpperCase()}?`
-        sub = `${v.guesser === ME ? 'YOU' : CAST[v.guesser].name.toUpperCase()} CALLED`
-        color = v.call === 'odd' ? '#ff3d8b' : '#38e1ff'
-      } else {
-        head = v.right ? 'RIGHT' : 'WRONG'
-        // The count is private: only the finalists learn it (from their own pouch).
-        sub = playing ? `${v.hidden} HIDDEN · ${v.hidden % 2 ? 'ODD' : 'EVEN'}` : 'COUNT STAYS PRIVATE'
-        color = v.right ? '#8EE04A' : '#ff6b7a'
-        const key = `${st.game}-${st.round}`
-        if (flashed.current !== key) {
-          flashed.current = key
-          flash(0.5)
-        }
-      }
-    } else if (st.phase === 'choosing') {
-      head = 'ODD · EVEN'
-      sub = `${st.hider === ME ? 'YOU' : CAST[st.hider].name.toUpperCase()} HIDES`
-      color = '#ffd34d'
-    }
-    if (sprite.current) {
-      const on = head !== '' || scramble
-      const target = on ? 1 : 0
-      const sc = sprite.current.scale
-      const s = sc.y + (target * 0.5 - sc.y) * 0.15
-      sc.set(s * 2, s, 1)
-      sprite.current.position.y = TABLE_Y + 0.75 + Math.sin(clock.elapsedTime * 1.3) * 0.02
-    }
-    if (scramble) {
-      const t = Math.floor(clock.elapsedTime * 12)
-      head = Array.from({ length: 6 }, (_, i) => GLYPHS[(t * 7 + i * 13) % GLYPHS.length]).join('')
-    }
-    const key = head + sub + color
-    if (key === last.current) return
-    last.current = key
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.shadowColor = color
-    ctx.shadowBlur = 24
-    ctx.fillStyle = color
-    ctx.font = '700 132px "Barlow Condensed", sans-serif'
-    ctx.fillText(head, 256, 104)
-    ctx.shadowBlur = 8
-    ctx.fillStyle = '#e8ecf4'
-    ctx.font = '600 40px "Barlow Condensed", sans-serif'
-    ctx.fillText(sub, 256, 208)
-    tex.needsUpdate = true
+    let want = 0.5
+    if (st.phase === 'choosing') want = st.locked[seat] ? 0.16 + 0.05 * Math.sin(clock.elapsedTime * 17) : 0.95
+    else if (st.phase === 'stepping' || st.phase === 'checking') want = 0.08
+    else if (st.phase === 'reveal') want = 0.55 + fx.flash
+    level.current += (want - level.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 6))
+    mat.current?.color.copy(color).multiplyScalar(level.current)
   })
   return (
-    <sprite ref={sprite} position={[0, TABLE_Y + 0.75, 0]} scale={[0.0001, 0.0001, 1]}>
-      <spriteMaterial map={tex} transparent toneMapped={false} depthWrite={false} opacity={0.95} />
-    </sprite>
+    <group position={[0, 0, side * (STAND_Z + 0.95)]} rotation-y={side > 0 ? Math.PI : 0}>
+      <mesh position={[0, h / 2 - 0.3, 0]}>
+        <planeGeometry args={[4.9, h + 0.6]} />
+        <meshBasicMaterial ref={mat} map={tex} toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, h + 0.33, 0]}>
+        <boxGeometry args={[5.05, 0.08, 0.1]} />
+        <meshStandardMaterial color="#0e1017" metalness={0.8} roughness={0.3} />
+      </mesh>
+    </group>
   )
 }
 
-// ---- the finalists ------------------------------------------------------------------------
+// ---- row tag ------------------------------------------------------------------------------
 function glyphTexture(seat: number) {
   const { ctx, tex } = canvasTex(128, 128)
   ctx.fillStyle = CAST[seat].color
@@ -586,135 +241,476 @@ function glyphTexture(seat: number) {
   return tex
 }
 
-/** Name and role over a finalist's head, so anyone watching knows who's doing what. */
-function NameTag({ seat }: { seat: number }) {
-  const { ctx, canvas, tex } = useMemo(() => canvasTex(512, 160), [])
+/** Name, lives and status above a row. It hangs over the middle, so it gives no position away. */
+function RowTag({ seat, side }: { seat: number; side: number }) {
+  const { ctx, canvas, tex } = useMemo(() => canvasTex(512, 200), [])
   const glyph = useMemo(() => glyphTexture(seat), [seat])
   const last = useRef('')
   useFrame(() => {
     const st = useDuel.getState()
-    const role =
+    const lives = livesShown(st, seat)
+    const status =
       st.champion !== null
         ? st.champion === seat
           ? 'CHAMPION'
           : 'RUNNER-UP'
-        : st.round === 0
-          ? 'FINALIST'
-          : st.hider === seat
-            ? 'HIDES'
-            : 'CALLS'
-    const sealed = st.phase === 'choosing' && st.locked[seat]
-    const key = role + sealed
+        : st.phase === 'choosing'
+          ? st.locked[seat]
+            ? 'SEALED'
+            : 'CHOOSING'
+          : st.sudden
+            ? 'SUDDEN DEATH'
+            : ''
+    const key = `${lives}|${status}|${st.sudden}`
     if (key === last.current) return
     last.current = key
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    ctx.fillStyle = 'rgba(6, 8, 14, 0.78)'
+    ctx.fillStyle = 'rgba(6, 8, 14, 0.8)'
     ctx.beginPath()
-    ctx.roundRect(8, 8, 496, 144, 28)
+    ctx.roundRect(8, 8, 496, 184, 28)
     ctx.fill()
     ctx.strokeStyle = CAST[seat].color
     ctx.lineWidth = 5
     ctx.stroke()
-    ctx.drawImage(glyph.image as HTMLCanvasElement, 30, 40, 80, 80)
+    ctx.drawImage(glyph.image as HTMLCanvasElement, 30, 28, 72, 72)
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = '#ffffff'
-    ctx.font = '700 62px "Barlow Condensed", sans-serif'
-    ctx.fillText(CAST[seat].name.toUpperCase(), 132, 58)
-    ctx.fillStyle = role === 'HIDES' ? '#ffd34d' : role === 'CALLS' ? '#38e1ff' : role === 'CHAMPION' ? '#8EE04A' : '#aab3c5'
-    ctx.font = '600 44px "Barlow Condensed", sans-serif'
-    ctx.fillText(sealed ? `${role} · SEALED` : role, 132, 112)
+    ctx.font = '700 60px "Barlow Condensed", sans-serif'
+    ctx.fillText(CAST[seat].name.toUpperCase(), 122, 62)
+    // Lives: three lamps.
+    for (let i = 0; i < START_LIVES; i++) {
+      ctx.beginPath()
+      ctx.arc(52 + i * 54, 146, 19, 0, Math.PI * 2)
+      ctx.fillStyle = i < lives ? CAST[seat].color : 'rgba(255,255,255,0.1)'
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+      ctx.lineWidth = 3
+      ctx.stroke()
+    }
+    ctx.fillStyle = status === 'SEALED' ? '#7fdcff' : status === 'CHAMPION' ? '#8EE04A' : status === 'SUDDEN DEATH' ? '#ff6b7a' : '#aab3c5'
+    ctx.font = '600 40px "Barlow Condensed", sans-serif'
+    ctx.fillText(status, 216, 148)
     tex.needsUpdate = true
   })
   return (
-    <sprite position={[0, 2.08, 0]} scale={[0.64, 0.2, 1]}>
+    <sprite position={[0, 2.3, side * (STAND_Z + 0.6)]} scale={[1.5, 0.585, 1]}>
       <spriteMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
     </sprite>
   )
 }
 
+// ---- the paint blaster --------------------------------------------------------------------
+/** Where each finalist's blaster muzzle is right now (world space), for the paint to leave from. */
+const muzzles = new Map<number, THREE.Vector3>()
+
+/**
+ * A paint blaster, built to sit in a Mixamo right hand: the hand bone's +Y runs from the wrist
+ * along the fingers, so the grip lies in the palm and the barrel points where the hand points.
+ */
+function buildBlaster(color: string) {
+  const g = new THREE.Group()
+  // Light body, so it reads against the dark set from across the arena.
+  const dark = new THREE.MeshStandardMaterial({ color: '#e6eaf2', emissive: '#aab4c8', emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.4 })
+  const paint = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9, roughness: 0.35 })
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(geo, mat)
+    m.position.set(x, y, z)
+    m.castShadow = true
+    g.add(m)
+    return m
+  }
+  // Grip, in the palm.
+  add(new THREE.BoxGeometry(0.045, 0.11, 0.06), dark, 0, 0.085, 0)
+  // Body and barrel, above the knuckles, pointing along the fingers.
+  add(new THREE.BoxGeometry(0.055, 0.2, 0.07), dark, 0, 0.14, BLASTER_UP)
+  add(new THREE.CylinderGeometry(0.022, 0.026, 0.26, 12), dark, 0, 0.36, BLASTER_UP)
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), paint, 0, 0.48, BLASTER_UP)
+  // Paint hopper on top.
+  add(new THREE.SphereGeometry(0.06, 14, 10), paint, 0, 0.12, BLASTER_UP + 0.08)
+  const tip = new THREE.Object3D()
+  tip.name = 'muzzle'
+  tip.position.set(0, 0.5, BLASTER_UP)
+  g.add(tip)
+  return g
+}
+/** Drawn a little over life-size, like a prop made for television. */
+const BLASTER_SIZE = 1.3
+/** Offset of the barrel from the palm, along the hand bone's Z (the back of the hand). */
+const BLASTER_UP = 0.05
+
+// ---- the finalists ------------------------------------------------------------------------
+const _dir = new THREE.Vector3()
+const _scale = new THREE.Vector3()
+const _aim = new THREE.Vector3()
+const _joint = new THREE.Vector3()
+const _bx = new THREE.Vector3()
+const _bz = new THREE.Vector3()
+const _basis = new THREE.Matrix4()
+const _want = new THREE.Quaternion()
+const _parent = new THREE.Quaternion()
+const UP = new THREE.Vector3(0, 1, 0)
+
+/**
+ * Turn a Mixamo limb bone so it points along `dir` (world space), by `weight`. A Mixamo bone's
+ * +Y runs down the limb; its +Z is kept as close to straight up as it can be, so a blaster in
+ * the hand stays the right way up whichever way they face.
+ */
+function pointBone(bone: THREE.Object3D | null | undefined, dir: THREE.Vector3, weight: number) {
+  if (!bone?.parent || weight <= 0) return
+  _bx.crossVectors(dir, UP).normalize()
+  _bz.crossVectors(_bx, dir).normalize()
+  _want.setFromRotationMatrix(_basis.makeBasis(_bx, dir, _bz))
+  bone.parent.getWorldQuaternion(_parent)
+  _want.premultiply(_parent.invert())
+  bone.quaternion.slerp(_want, weight)
+  bone.updateMatrixWorld(true)
+}
+
 function Finalist({ seat, side }: { seat: number; side: number }) {
   const char = useCharacter(CAST[seat].id, seat === ME ? 'idle' : 'nervous')
   const bones = useMemo(() => findBones(char.scene), [char.scene])
-  // Finalists hold each other's eye across the table.
   const oppHead = useMemo(() => new THREE.Vector3(), [])
   useFace(char, () => duelFace(seat, oppHead.copy(faceAt(-side))))
   const root = useRef<THREE.Group>(null)
-  const ctl = useRef({ until: 0, clip: 'idle' as ClipId, key: '', lockKey: '', champKey: '', champAt: 0 })
-  useFrame(({ clock }) => {
+  const rim = useRef<THREE.PointLight>(null)
+  // The blaster rides in their right hand for the whole duel.
+  const blaster = useMemo(() => buildBlaster(CAST[seat].color), [seat])
+  const hands = useMemo(() => {
+    const find = (n: string) => char.scene.getObjectByName(`mixamorig${n}`) ?? char.scene.getObjectByName(`mixamorig:${n}`) ?? null
+    return { right: find('RightHand'), left: find('LeftHand') }
+  }, [char.scene])
+  useEffect(() => {
+    const hand = hands.right
+    if (!hand) return
+    hand.add(blaster)
+    // Bones carry the rig's scale; keep the blaster life-size.
+    hand.updateWorldMatrix(true, false)
+    hand.getWorldScale(_scale)
+    blaster.scale.setScalar(BLASTER_SIZE / (_scale.x || 1))
+    const tip = blaster.getObjectByName('muzzle')!
+    const at = new THREE.Vector3()
+    muzzles.set(seat, at)
+    blaster.userData.track = () => tip.getWorldPosition(at)
+    return () => {
+      hand.remove(blaster)
+      muzzles.delete(seat)
+    }
+  }, [hands, blaster, seat])
+  const c = useRef({
+    x: 0,
+    vel: 0,
+    stagger: 0,
+    crouch: 0,
+    yaw: side > 0 ? Math.PI : 0,
+    until: 0,
+    reactKey: '',
+    champKey: '',
+    champAt: 0,
+    teaseTo: 0,
+    teaseNext: 0,
+    peekUntil: 0,
+    phase: '',
+  })
+  useFrame(({ clock }, dtRaw) => {
     const g = root.current
     if (!g) return
+    const dt = Math.min(dtRaw, 0.1)
     const st = useDuel.getState()
-    const s = ctl.current
+    const s = c.current
     const t = now()
-    const roundKey = `${st.game}-${st.round}`
-    // Seal: a firm press on the table.
-    if (st.locked[seat] && s.lockKey !== roundKey) {
-      s.lockKey = roundKey
-      s.clip = 'button'
-      s.until = t + 2.4
-      char.play('button', { restart: true, fade: 0.2 })
+    const k = t - st.revealAt
+    const opp = opponentOf(st, seat)
+    // Only your own finalist's cover is known to this browser before the reveal.
+    const known = seat === ME
+    const home = side > 0 ? Math.PI : 0
+    let targetX = 0
+    let crouch = 0
+    let aim = 0
+    let visible = true
+    let yaw = home
+    let speed = 2.6
+    let snap = false
+
+    switch (st.phase) {
+      case 'choosing':
+        if (known) {
+          targetX = st.myHide !== null ? slotX(st.myHide) : s.x
+          crouch = st.myHide !== null ? 1 : 0.25
+        } else if (st.locked[seat]) {
+          visible = false
+        } else {
+          // The tease: wander between the standing covers, mostly ducked, with the odd look over the top.
+          if (t > s.teaseNext) {
+            const slots = standing(st, seat)
+            s.teaseTo = slotX(slots[Math.floor(Math.random() * slots.length)]) + (Math.random() - 0.5) * 0.3
+            s.teaseNext = t + 1.3 + Math.random() * 2.2
+            s.peekUntil = Math.random() < 0.55 ? t + 1.1 + Math.random() * 0.7 : 0
+          }
+          targetX = s.teaseTo
+          const arrived = Math.abs(targetX - s.x) < 0.08
+          // Ducked, the top of their head still shows over the covers; a look over shows head and shoulders.
+          crouch = arrived && t < s.peekUntil ? 0.12 : 0.62
+          speed = 2.0
+        }
+        break
+      case 'stepping':
+      case 'checking':
+        if (known) {
+          targetX = st.myHide !== null ? slotX(st.myHide) : s.x
+          crouch = 1
+        } else visible = false
+        break
+      case 'reveal': {
+        const v = st.verdict
+        if (!v) break
+        targetX = slotX(v.hide[seat])
+        snap = s.phase !== 'reveal' && !known
+        speed = 5
+        const struck = v.hit[seat] && k >= IMPACT_AT
+        crouch = 1 - ease((k - RISE_AT) / 0.4)
+        aim = struck ? Math.max(0, 1 - (k - IMPACT_AT) / 0.25) : ease((k - RISE_AT - 0.25) / 0.45) * (1 - ease((k - FIRE_AT - 1.5) / 0.5))
+        if (aim > 0.02) yaw = Math.atan2(slotX(v.shot[seat]) - s.x, -side * 2 * STAND_Z)
+        // Once the paint lands: whoever is hit slumps, whoever scores celebrates.
+        if (k >= IMPACT_AT + 0.15 && s.reactKey !== `${st.game}-${v.round}`) {
+          s.reactKey = `${st.game}-${v.round}`
+          const clip: ClipId | null = v.hit[seat] ? 'defeated' : v.hit[opp] ? 'victory' : null
+          if (clip) {
+            s.until = t + 3.4
+            char.play(clip, { restart: true, fade: 0.2 })
+          }
+        }
+        break
+      }
+      case 'results':
+        // The champion takes the middle of their row for the camera.
+        targetX = st.champion !== null ? 0 : s.x
+        break
+      default:
+        targetX = 0
     }
-    // Verdict: whoever gains marbles celebrates, whoever pays slumps.
-    const v = st.verdict
-    if (st.phase === 'reveal' && v && t - st.revealAt >= VERDICT_AT + 0.2 && s.key !== roundKey) {
-      s.key = roundKey
-      const gains = v.right ? v.guesser === seat : v.hider === seat
-      s.clip = gains ? 'victory' : 'defeated'
-      s.until = t + 3.6
-      char.play(s.clip, { restart: true, fade: 0.25 })
-    }
+    s.phase = st.phase
+
     if (st.champion !== null) {
+      visible = true
+      crouch = 0
+      aim = 0
       if (s.champKey !== `${st.game}`) {
         s.champKey = `${st.game}`
         s.champAt = t
-        s.clip = st.champion === seat ? 'victory' : 'defeated'
         s.until = Infinity
-        char.play(s.clip, { restart: true, fade: 0.3 })
+        char.play(st.champion === seat ? 'victory' : 'defeated', { restart: true, fade: 0.3 })
       } else if (st.champion === seat && t - s.champAt > 4.5) {
         s.champAt = t
         char.play('victory', { restart: true, fade: 0.3 })
       }
+    } else if (s.until === Infinity) s.until = 0
+
+    // Move along the row: ease in and out of a low run, turned towards where they're going.
+    const dx = targetX - s.x
+    const far = Math.abs(dx)
+    const wantVel = Math.sign(dx) * Math.min(speed, far * 5)
+    s.vel += (wantVel - s.vel) * (1 - Math.exp(-dt * 8))
+    if (snap || far < 0.01) {
+      s.x = targetX
+      s.vel = 0
+    } else {
+      const stepX = s.vel * dt
+      s.x = Math.abs(stepX) >= far ? targetX : s.x + stepX
     }
+    const run = Math.min(1, Math.abs(s.vel) / 1.5)
+    const moving = run > 0.25
+    if (moving && aim < 0.02) {
+      // Most of the way round to face the run, an eye still on the other side.
+      let turn = Math.sign(s.vel) * (Math.PI / 2) - home
+      while (turn > Math.PI) turn -= Math.PI * 2
+      while (turn < -Math.PI) turn += Math.PI * 2
+      yaw = home + turn * 0.8 * run
+      // Nobody runs in a full squat.
+      crouch = Math.min(crouch, 0.5)
+    }
+    s.crouch = st.phase === 'reveal' ? crouch : s.crouch + (crouch - s.crouch) * (1 - Math.exp(-dt * 7))
+    let dy = yaw - s.yaw
+    while (dy > Math.PI) dy -= Math.PI * 2
+    while (dy < -Math.PI) dy += Math.PI * 2
+    s.yaw += dy * (1 - Math.exp(-dt * 9))
+
     if (t > s.until) {
       const tense = st.phase === 'stepping' || st.phase === 'checking' || st.phase === 'reveal'
-      char.play(tense ? 'nervous' : seat === ME ? 'idle' : 'nervous', { fade: 0.4 })
-      s.clip = 'idle'
+      if (moving) char.play('walk', { fade: 0.18, timeScale: 1.1 + 0.6 * run })
+      else char.play(tense || seat !== ME ? 'nervous' : 'idle', { fade: 0.3 })
     }
-    // Lean over the table and watch the vault while it matters.
-    const pose: PoseLayer = {}
-    const lookingDown = st.phase === 'choosing' || (st.phase === 'reveal' && t - st.revealAt < TRANSFER_AT + 1)
-    if (s.clip === 'idle' || s.clip === 'nervous' || t > s.until) {
-      pose.lean = lookingDown ? 0.2 : 0.06
-      pose.lookDown = lookingDown ? 0.35 : 0.05
-      pose.tilt = Math.sin(clock.elapsedTime * 0.7 + seat) * 0.03
-    }
+
+    // Hit: knocked a step back before they slump.
+    const v = st.verdict
+    const struckNow = st.phase === 'reveal' && !!v && v.hit[seat] && k >= IMPACT_AT
+    s.stagger += ((struckNow ? 1 : 0) - s.stagger) * (1 - Math.exp(-dt * (struckNow ? 14 : 2.5)))
+    // The kick of the shot, gone in a quarter of a second.
+    const recoil = st.phase === 'reveal' && k >= FIRE_AT && !struckNow ? Math.exp(-(k - FIRE_AT) * 9) : 0
+
+    g.visible = visible
+    g.position.set(s.x, -0.55 * s.crouch, side * (STAND_Z + 0.3 * s.stagger))
+    g.rotation.y = s.yaw
+    const reacting = t <= s.until
+    const pose: PoseLayer = reacting
+      ? {}
+      : {
+          // Knees deep, back fairly straight, head up: ready to stand, not curled into a ball.
+          crouch: s.crouch * 0.55,
+          tuck: s.crouch * 1.2,
+          // Standing to fire they straighten right up, so the blaster clears the top of the cover.
+          lean: -aim * 0.2 - recoil * 0.09 + run * 0.12,
+          tilt: s.crouch > 0.5 && !moving ? Math.sin(clock.elapsedTime * 1.3 + seat) * 0.03 : 0,
+          lookDown: s.crouch * 0.04,
+        }
     applyPose(g, bones, pose)
+
+    if (!reacting && bones.RightArm && bones.LeftArm) {
+      // Body axes in the world: forward and the finalist's left.
+      const fx = Math.sin(s.yaw)
+      const fz = Math.cos(s.yaw)
+      const breath = Math.sin(clock.elapsedTime * 1.7 + seat * 1.3) * 0.025
+      // Carrying: the blaster held across the body in both hands, muzzle forward, elbows in.
+      const ready = 1 - ease(aim)
+      if (ready > 0.01) {
+        const w = ready * 0.92
+        // right upper arm: down and a little forward, elbow just outside the ribs
+        pointBone(bones.RightArm, _dir.set(fx * 0.38 - fz * 0.16, -0.86, fz * 0.38 + fx * 0.16).normalize(), w)
+        // right forearm and hand: forward, in towards the middle, slightly up
+        _dir.set(fx * 0.88 + fz * 0.34, 0.14 + breath, fz * 0.88 - fx * 0.34).normalize()
+        pointBone(bones.RightForeArm, _dir, w)
+        pointBone(hands.right, _dir, w)
+        pointBone(bones.LeftArm, _dir.set(fx * 0.46 + fz * 0.1, -0.84, fz * 0.46 - fx * 0.1).normalize(), w)
+        if (bones.LeftForeArm && hands.right) {
+          // The left hand goes to the blaster's body, just ahead of the right hand.
+          hands.right.getWorldPosition(_aim)
+          _aim.x += fx * 0.12
+          _aim.z += fz * 0.12
+          _dir.copy(_aim).sub(bones.LeftForeArm.getWorldPosition(_joint)).normalize()
+          pointBone(bones.LeftForeArm, _dir, w)
+          pointBone(hands.left, _dir, w)
+        }
+      }
+      // Taking aim: the right arm straightens out at the cover they chose, the left hand comes up to steady it.
+      if (aim > 0.01 && v) {
+        const w = ease(aim)
+        _aim.set(slotX(v.shot[seat]), 1.62 + recoil * 0.9, -side * (STAND_Z - 0.2))
+        _dir.copy(_aim).sub(bones.RightArm.getWorldPosition(_joint)).normalize()
+        pointBone(bones.RightArm, _dir, w)
+        pointBone(bones.RightForeArm, _dir, w)
+        pointBone(hands.right, _dir, w)
+        if (hands.right) {
+          hands.right.getWorldPosition(_aim)
+          _dir.copy(_aim).sub(bones.LeftArm.getWorldPosition(_joint)).normalize()
+          pointBone(bones.LeftArm, _dir, w)
+          pointBone(bones.LeftForeArm, _dir, w)
+          pointBone(hands.left, _dir, w)
+        }
+      }
+    }
+    ;(blaster.userData.track as (() => void) | undefined)?.()
+    // Your own finalist stays lit; an unsealed opponent is only a shape against their light wall.
+    if (rim.current) {
+      const lit = known || st.phase === 'reveal' || st.phase === 'results' || st.phase === 'intro' || st.phase === 'loading'
+      const want = lit ? 6 : 0.4
+      rim.current.intensity += (want - rim.current.intensity) * (1 - Math.exp(-dt * 6))
+    }
   })
   return (
     <group ref={root} position={[0, 0, side * STAND_Z]} rotation-y={side > 0 ? Math.PI : 0}>
       <primitive object={char.scene} />
-      {/* Your own tag would sit in the over-the-shoulder shots; the HUD has yours. */}
-      {seat !== ME && <NameTag seat={seat} />}
       {/* Rim light in their colour, from behind. */}
-      <pointLight position={[0, 2.4, -0.9]} color={CAST[seat].color} intensity={6} distance={4} decay={2} />
+      <pointLight ref={rim} position={[0, 2.4, -0.9]} color={CAST[seat].color} intensity={6} distance={4} decay={2} />
     </group>
   )
 }
 
-// ---- spotlight ------------------------------------------------------------------------------
-function TableSpot() {
+// ---- paint --------------------------------------------------------------------------------
+const DROPS = 16
+const _from = new THREE.Vector3()
+const _to = new THREE.Vector3()
+
+/** One finalist's shot: a paint ball across the platform, then the splash where it lands. */
+function Paint({ seat, side }: { seat: number; side: number }) {
+  const ball = useRef<THREE.Mesh>(null)
+  const drops = useRef<(THREE.Mesh | null)[]>([])
+  const fired = useRef('')
+  const fromAt = useRef(new THREE.Vector3())
+  useFrame(() => {
+    const st = useDuel.getState()
+    const v = st.verdict
+    const k = now() - st.revealAt
+    const live = st.phase === 'reveal' && !!v
+    if (ball.current) ball.current.visible = false
+    if (!live || !v) {
+      for (const d of drops.current) if (d) d.visible = false
+      return
+    }
+    const opp = opponentOf(st, seat)
+    const hit = v.hit[opp]
+    // From the blaster in their hand (a fixed point in front of them if the rig has no hand bone).
+    const muzzle = muzzles.get(seat)
+    if (muzzle && k < FIRE_AT + 0.05) fromAt.current.copy(muzzle)
+    else if (!muzzle) fromAt.current.set(slotX(v.hide[seat]), MUZZLE_Y, side * (STAND_Z - MUZZLE_FWD))
+    _from.copy(fromAt.current)
+    // A hit lands on the opponent standing behind that cover; a miss on the cover's face.
+    if (hit) _to.set(slotX(v.shot[seat]), 1.42, -side * (STAND_Z - 0.14))
+    else _to.set(slotX(v.shot[seat]), 0.95, -side * (COVER_Z - COVER_D / 2 - 0.02))
+    const u = (k - FIRE_AT) / (IMPACT_AT - FIRE_AT)
+    if (k >= FIRE_AT && fired.current !== `${st.game}-${v.round}`) {
+      fired.current = `${st.game}-${v.round}`
+      flash(0.45)
+    }
+    if (ball.current && u >= 0 && u < 1) {
+      ball.current.visible = true
+      ball.current.position.lerpVectors(_from, _to, u)
+      ball.current.position.y += Math.sin(u * Math.PI) * 0.12
+    }
+    const age = k - IMPACT_AT
+    drops.current.forEach((d, i) => {
+      if (!d) return
+      d.visible = age >= 0 && age < 0.9
+      if (!d.visible) return
+      // Splash back towards the shooter, in a cone.
+      _dir.set((rnd(i, v.round, 1) - 0.5) * 2.2, rnd(i, v.round, 2) * 1.8 + 0.2, side * (0.4 + rnd(i, v.round, 3) * 1.6))
+      const sp = (hit ? 2.4 : 1.7) * (0.5 + rnd(i, v.round, 4))
+      d.position.set(_to.x + _dir.x * sp * age, _to.y + _dir.y * sp * age - 4.9 * age * age, _to.z + _dir.z * sp * age)
+      d.scale.setScalar((0.035 + 0.04 * rnd(i, v.round, 5)) * (1 - age / 0.9))
+    })
+  })
+  return (
+    <>
+      <mesh ref={ball} visible={false}>
+        <sphereGeometry args={[0.075, 14, 10]} />
+        <meshBasicMaterial color={CAST[seat].color} toneMapped={false} />
+      </mesh>
+      {Array.from({ length: DROPS }, (_, i) => (
+        <mesh key={i} ref={(m) => void (drops.current[i] = m)} visible={false}>
+          <sphereGeometry args={[1, 8, 6]} />
+          <meshBasicMaterial color={CAST[seat].color} toneMapped={false} />
+        </mesh>
+      ))}
+    </>
+  )
+}
+
+// ---- lights -------------------------------------------------------------------------------
+function RowSpot({ seat, side }: { seat: number; side: number }) {
   const light = useRef<THREE.SpotLight>(null)
   const target = useMemo(() => {
     const o = new THREE.Object3D()
-    o.position.set(0, TABLE_Y, 0)
+    o.position.set(0, 1, side * STAND_Z)
     return o
-  }, [])
-  useFrame(() => {
+  }, [side])
+  useFrame((_, dt) => {
     const st = useDuel.getState()
-    const dark = st.phase === 'stepping' || st.phase === 'checking'
-    const want = dark ? 40 : 140 + 60 * fx.light
-    if (light.current) light.current.intensity += (want - light.current.intensity) * 0.06
+    const known = seat === ME
+    let want = 110
+    // Darkness = encrypted: a row nobody can place stays unlit until the reveal.
+    if (st.phase === 'choosing') want = known ? 80 : 0
+    else if (st.phase === 'stepping' || st.phase === 'checking') want = known ? 22 : 0
+    else if (st.phase === 'reveal') want = now() - st.revealAt >= RISE_AT ? 150 : known ? 22 : 0
+    if (light.current) light.current.intensity += (want - light.current.intensity) * (1 - Math.exp(-Math.min(dt, 0.1) * 7))
   })
   return (
     <>
@@ -722,16 +718,33 @@ function TableSpot() {
       <spotLight
         ref={light}
         target={target}
-        position={[0, 8.5, 0.4]}
+        position={[0, 7.5, side * 1.2]}
         color="#fff2d6"
-        angle={0.34}
-        penumbra={0.55}
-        distance={14}
+        angle={0.42}
+        penumbra={0.6}
+        distance={13}
         decay={1.1}
-        intensity={140}
-        castShadow
+        intensity={110}
+        castShadow={side > 0}
         shadow-mapSize={[1024, 1024]}
       />
+    </>
+  )
+}
+
+function CentreSpot() {
+  const light = useRef<THREE.SpotLight>(null)
+  const target = useMemo(() => new THREE.Object3D(), [])
+  useFrame(() => {
+    const st = useDuel.getState()
+    const dark = st.phase === 'stepping' || st.phase === 'checking'
+    const want = dark ? 12 : 40 + 40 * fx.light
+    if (light.current) light.current.intensity += (want - light.current.intensity) * 0.06
+  })
+  return (
+    <>
+      <primitive object={target} />
+      <spotLight ref={light} target={target} position={[0, 8.5, 0]} color="#cfe6ff" angle={0.3} penumbra={0.7} distance={14} decay={1.1} intensity={60} />
     </>
   )
 }
@@ -739,26 +752,25 @@ function TableSpot() {
 export function DuelSet() {
   const finalists = useDuel((s) => s.finalists)
   const game = useDuel((s) => s.game)
-  const [a, b] = finalists
   return (
     <group>
       <Platform />
-      <Table />
-      <TableSpot />
-      <Hologram />
-      {[a, b].map((seat, i) => {
+      <CentreSpot />
+      {finalists.map((seat, i) => {
         const side = i === 0 ? 1 : -1
         return (
           <group key={`${game}-${seat}`}>
-            <Vault seat={seat} side={side} />
-            <Jar seat={seat} side={side} />
-            <CallButton seat={seat} side={side} call="odd" />
-            <CallButton seat={seat} side={side} call="even" />
+            {[0, 1, 2].map((slot) => (
+              <Cover key={slot} seat={seat} side={side} slot={slot} />
+            ))}
+            <Backlight seat={seat} side={side} />
+            <RowSpot seat={seat} side={side} />
+            <Paint seat={seat} side={side} />
+            {/* Your own tag would fill the frame from behind your row; the HUD has yours. */}
+            {seat !== ME && <RowTag seat={seat} side={side} />}
           </group>
         )
       })}
-      <Marbles />
-      <CipherFlow />
     </group>
   )
 }
@@ -772,4 +784,3 @@ export function Finalists() {
     </>
   )
 }
-
