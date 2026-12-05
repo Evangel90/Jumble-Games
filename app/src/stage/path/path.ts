@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { ME } from '../trapdoor/round'
 import type { ChainStep } from '../trapdoor/round'
 import { useShow } from '../show'
+import { CHOOSE_S as CHOOSE_DEFAULT, canStillSend, onlineClock } from '../clock'
 
 /**
  * Game 2 director, simulated (D35). Every phase mirrors the planned chain flow:
@@ -52,7 +53,7 @@ export function runwayOf(seat: number, runners: number[]): number | null {
 }
 
 const params = new URLSearchParams(window.location.search)
-const CHOOSE_S = Number(params.get('choose') ?? 25)
+const CHOOSE_S = Number(params.get('choose') ?? CHOOSE_DEFAULT)
 const INTRO_S = 15
 /** Step tx sent → mined. */
 export const STEP_S = 3.2
@@ -65,8 +66,8 @@ const RESULTS_S = 7
 export const SCAN_S = 4.5
 /** Can't start a scan with less than this left on the clock. */
 export const SCAN_MIN_LEFT = 7
-/** Online a scan is an encrypt + transaction + private decrypt: it needs longer. */
-export const scanMinLeft = (online: boolean) => (online ? 22 : SCAN_MIN_LEFT)
+/** Online a scan is an encrypt + transaction + private decrypt: it needs longer (the clock waits for one in flight). */
+export const scanMinLeft = (online: boolean) => (online ? 12 : SCAN_MIN_LEFT)
 
 export type PathPhase = 'loading' | 'intro' | 'choosing' | 'stepping' | 'checking' | 'reveal' | 'results'
 
@@ -514,7 +515,7 @@ export const usePath = create<PathState>((set, get) => {
       const runners = get().runners
       const row = Array.from({ length: 8 }, (_, s) => (runners.includes(s) ? o.rows[s] : -1))
       const acrossIn = [...get().acrossIn]
-      go('choosing', Math.max(3, o.deadline - Date.now() / 1000), {
+      go('choosing', onlineClock(o.deadline), {
         round: o.round,
         row,
         trail: row[ME] > 0 ? padTrail(get().trail, row[ME]) : get().trail,
@@ -545,6 +546,21 @@ export const usePath = create<PathState>((set, get) => {
         if (o.instant) lock()
         else later(1.6 + k * 1.1 + Math.random() * 0.8, lock)
       })
+      // Out of time: this browser sends your step (your highlighted pillar, or a random untried one).
+      // A scan still in flight is allowed to finish first.
+      const timeUp = () => {
+        const st = get()
+        if (st.phase !== 'choosing' || st.round !== o.round || !playing() || st.locked[ME] || st.sending) return
+        if (!canStillSend(o.deadline)) return
+        if (st.scanning) return void later(0.5, timeUp)
+        if (st.myPick === null) {
+          const r = st.row[ME]
+          const open = Array.from({ length: PCOLS }, (_, c) => c).filter((c) => !isKnownBad(r, c))
+          set({ myPick: open[Math.floor(Math.random() * open.length)] })
+        }
+        get().lockIn()
+      }
+      if (o.deadline > 0) later(get().phaseLength, timeUp)
     },
     netStepped: (seat) => {
       const st = get()
