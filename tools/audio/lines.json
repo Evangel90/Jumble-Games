@@ -2019,8 +2019,8 @@
   "group": "p2over",
   "who": "lead",
   "hype": true,
-  "key": "p2.over.1",
-  "text": "That's the Hidden Path done! Two players go through to the final, the Marbles Duel!"
+  "key": "p2.over.2",
+  "text": "That's the Hidden Path done! Two players go through to the final, the Cover Duel!"
  },
  {
   "group": "p2youThrough",
@@ -2047,225 +2047,134 @@
   "group": "p3intro",
   "who": "lead",
   "hype": true,
-  "key": "p3.intro.1",
-  "text": "Welcome to the final! The Marbles Duel! Two players, twenty marbles, and only one champion!"
+  "key": "cd.intro.1",
+  "text": "Welcome to the final! The Cover Duel! Three covers, three lives, and only one champion!"
  },
  {
   "group": "p3intro",
   "who": "lead",
   "hype": true,
-  "key": "p3.intro.2",
-  "text": "This is it, the final! Ten marbles each, six rounds, odd or even!"
+  "key": "cd.intro.2",
+  "text": "This is it, the final! Hide, aim, and fire! Three hits and you're out!"
  },
  {
   "group": "p3introCo",
   "who": "co",
   "hype": false,
-  "key": "p3.intro.co.1",
-  "text": "Each pouch is encrypted on-chain, Max. The players can see their own, and nobody in this building sees either."
+  "key": "cd.intro.co.1",
+  "text": "Both finalists seal a hiding place and a shot at the same time, Max. It's encrypted on-chain, so neither can see the other's move."
  },
  {
   "group": "p3introCo",
   "who": "co",
   "hype": false,
-  "key": "p3.intro.co.2",
-  "text": "Here's the twist: the hidden count and the call are both sealed. The contract checks odd or even without ever looking."
+  "key": "cd.intro.co.2",
+  "text": "Nobody can peek, and nobody can change their mind. Both moves are decrypted together, in one go."
  },
  {
-  "group": "p3youHide",
+  "group": "p3you",
   "who": "lead",
   "hype": true,
-  "key": "p3.you.hide.1",
-  "text": "Your turn to hide! How many marbles go in the vault?"
+  "key": "cd.you.1",
+  "text": "Pick a cover to hide behind, and pick one to shoot at!"
  },
  {
-  "group": "p3youHide",
+  "group": "p3you",
   "who": "lead",
   "hype": true,
-  "key": "p3.you.hide.2",
-  "text": "You're hiding this round. Big or small? Your call!"
+  "key": "cd.you.2",
+  "text": "Where are they hiding? Take your pick, and take your shot!"
  },
  {
-  "group": "p3youCall",
+  "group": "p3watch",
   "who": "lead",
   "hype": true,
-  "key": "p3.you.call.1",
-  "text": "Odd or even? Make the call!"
+  "key": "cd.watch.1",
+  "text": "Both finalists are choosing. Where to hide, and where to fire!"
  },
  {
-  "group": "p3youCall",
+  "group": "p3watch",
   "who": "lead",
   "hype": true,
-  "key": "p3.you.call.2",
-  "text": "You're calling this round. Read your opponent! Odd or even?"
+  "key": "cd.watch.2",
+  "text": "Hide and aim! The clock is running!"
  },
  {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.1.dami",
-  "text": "Dami is hiding the marbles this round."
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.1.rosa",
-  "text": "Rosa is hiding the marbles this round."
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.1.kenji",
-  "text": "Kenji is hiding the marbles this round."
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.1.aisha",
-  "text": "Aisha is hiding the marbles this round."
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.1.bjorn",
-  "text": "Bjorn is hiding the marbles this round."
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.1.priya",
-  "text": "Priya is hiding the marbles this round."
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.1.marcus",
-  "text": "Marcus is hiding the marbles this round."
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.1.lena",
-  "text": "Lena is hiding the marbles this round."
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.2.dami",
-  "text": "Dami has the vault. How many will go in?"
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.2.rosa",
-  "text": "Rosa has the vault. How many will go in?"
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.2.kenji",
-  "text": "Kenji has the vault. How many will go in?"
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.2.aisha",
-  "text": "Aisha has the vault. How many will go in?"
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.2.bjorn",
-  "text": "Bjorn has the vault. How many will go in?"
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.2.priya",
-  "text": "Priya has the vault. How many will go in?"
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.2.marcus",
-  "text": "Marcus has the vault. How many will go in?"
- },
- {
-  "group": "p3hide",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.hide.2.lena",
-  "text": "Lena has the vault. How many will go in?"
- },
- {
-  "group": "p3hideCo",
+  "group": "p3teaseCo",
   "who": "co",
   "hype": false,
-  "key": "p3.hide.co.1",
-  "text": "Remember, if the call is right, the caller takes everything in the vault. If it is wrong, the caller pays that many."
+  "key": "cd.tease.co.1",
+  "text": "That shape behind the covers is only a tease. The real hiding place is sealed until both have moved."
  },
  {
-  "group": "p3hideCo",
+  "group": "p3teaseCo",
   "who": "co",
   "hype": false,
-  "key": "p3.hide.co.2",
-  "text": "Hide a lot and you risk a lot. Hide a little and you win a little."
+  "key": "cd.tease.co.2",
+  "text": "One chance in three, Max. Unless you can read your opponent."
+ },
+ {
+  "group": "p3break",
+  "who": "lead",
+  "hype": true,
+  "key": "cd.break",
+  "text": "Round five, and a cover comes down on each side! Only two places left to hide!"
+ },
+ {
+  "group": "p3breakCo",
+  "who": "co",
+  "hype": false,
+  "key": "cd.break.co",
+  "text": "Two covers each now. Every shot is a coin flip."
  },
  {
   "group": "p3last",
   "who": "lead",
   "hype": true,
-  "key": "p3.last",
-  "text": "Final round! Everything comes down to this!"
+  "key": "cd.last",
+  "text": "Round eight! The last round before we count the lives!"
+ },
+ {
+  "group": "p3sudden",
+  "who": "lead",
+  "hype": true,
+  "key": "cd.sudden",
+  "text": "Sudden death! The next clean hit wins the Jumble Games!"
  },
  {
   "group": "p3sealed",
   "who": "co",
   "hype": false,
-  "key": "p3.sealed.1",
-  "text": "Both moves are sealed. The contract compares them without ever seeing them."
+  "key": "cd.sealed.1",
+  "text": "Both moves are sealed. Not even the contract can read them yet."
  },
  {
   "group": "p3sealed",
   "who": "co",
   "hype": false,
-  "key": "p3.sealed.2",
-  "text": "Two encrypted inputs, one encrypted answer."
+  "key": "cd.sealed.2",
+  "text": "Two encrypted moves, locked in. No take-backs."
  },
  {
   "group": "p3checkCo",
   "who": "co",
   "hype": false,
-  "key": "p3.check.co.1",
-  "text": "Right now the chain is working out the parity of a number it cannot read."
+  "key": "cd.check.co.1",
+  "text": "Right now the chain holds two hiding places and two shots, and it can't read any of them."
  },
  {
   "group": "p3checkCo",
   "who": "co",
   "hype": false,
-  "key": "p3.check.co.2",
-  "text": "Only one thing comes out of this: right, or wrong. The count stays secret."
+  "key": "cd.check.co.2",
+  "text": "They come out together, or not at all. Nobody gets to see first."
  },
  {
   "group": "p3checkCo",
   "who": "co",
   "hype": false,
-  "key": "p3.check.co.3",
-  "text": "Even the marbles that change hands are moved inside the encryption."
+  "key": "cd.check.co.3",
+  "text": "A sealed move can't be withheld either. Once it's in, it will be revealed."
  },
  {
   "group": "p3checkLead",
@@ -2285,302 +2194,204 @@
   "group": "p3checkLead",
   "who": "lead",
   "hype": true,
-  "key": "p3.check.lead.3",
-  "text": "Come on!"
+  "key": "cd.check.lead.3",
+  "text": "Fingers on the triggers!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.1.dami",
-  "text": "Dami calls it right!"
+  "key": "cd.hit.1.dami",
+  "text": "Dami finds the target!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.1.rosa",
-  "text": "Rosa calls it right!"
+  "key": "cd.hit.1.rosa",
+  "text": "Rosa finds the target!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.1.kenji",
-  "text": "Kenji calls it right!"
+  "key": "cd.hit.1.kenji",
+  "text": "Kenji finds the target!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.1.aisha",
-  "text": "Aisha calls it right!"
+  "key": "cd.hit.1.aisha",
+  "text": "Aisha finds the target!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.1.bjorn",
-  "text": "Bjorn calls it right!"
+  "key": "cd.hit.1.bjorn",
+  "text": "Bjorn finds the target!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.1.priya",
-  "text": "Priya calls it right!"
+  "key": "cd.hit.1.priya",
+  "text": "Priya finds the target!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.1.marcus",
-  "text": "Marcus calls it right!"
+  "key": "cd.hit.1.marcus",
+  "text": "Marcus finds the target!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.1.lena",
-  "text": "Lena calls it right!"
+  "key": "cd.hit.1.lena",
+  "text": "Lena finds the target!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.2.dami",
-  "text": "Right call from Dami! They take the vault!"
+  "key": "cd.hit.2.dami",
+  "text": "A direct hit from Dami!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.2.rosa",
-  "text": "Right call from Rosa! They take the vault!"
+  "key": "cd.hit.2.rosa",
+  "text": "A direct hit from Rosa!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.2.kenji",
-  "text": "Right call from Kenji! They take the vault!"
+  "key": "cd.hit.2.kenji",
+  "text": "A direct hit from Kenji!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.2.aisha",
-  "text": "Right call from Aisha! They take the vault!"
+  "key": "cd.hit.2.aisha",
+  "text": "A direct hit from Aisha!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.2.bjorn",
-  "text": "Right call from Bjorn! They take the vault!"
+  "key": "cd.hit.2.bjorn",
+  "text": "A direct hit from Bjorn!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.2.priya",
-  "text": "Right call from Priya! They take the vault!"
+  "key": "cd.hit.2.priya",
+  "text": "A direct hit from Priya!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.2.marcus",
-  "text": "Right call from Marcus! They take the vault!"
+  "key": "cd.hit.2.marcus",
+  "text": "A direct hit from Marcus!"
  },
  {
-  "group": "p3right",
+  "group": "p3hit",
   "who": "lead",
   "hype": true,
-  "key": "p3.right.2.lena",
-  "text": "Right call from Lena! They take the vault!"
+  "key": "cd.hit.2.lena",
+  "text": "A direct hit from Lena!"
  },
  {
-  "group": "p3wrong",
+  "group": "p3both",
   "who": "lead",
   "hype": true,
-  "key": "p3.wrong.1.dami",
-  "text": "Wrong call from Dami!"
+  "key": "cd.both",
+  "text": "They've hit each other! Both shots land!"
  },
  {
-  "group": "p3wrong",
+  "group": "p3miss",
   "who": "lead",
   "hype": true,
-  "key": "p3.wrong.1.rosa",
-  "text": "Wrong call from Rosa!"
+  "key": "cd.miss.1",
+  "text": "Both miss! Paint all over the barricades!"
  },
  {
-  "group": "p3wrong",
+  "group": "p3miss",
   "who": "lead",
   "hype": true,
-  "key": "p3.wrong.1.kenji",
-  "text": "Wrong call from Kenji!"
+  "key": "cd.miss.2",
+  "text": "Nothing! Two shots, two covers!"
  },
  {
-  "group": "p3wrong",
+  "group": "p3youHit",
   "who": "lead",
   "hype": true,
-  "key": "p3.wrong.1.aisha",
-  "text": "Wrong call from Aisha!"
+  "key": "cd.you.hit",
+  "text": "You got them! What a shot!"
  },
  {
-  "group": "p3wrong",
+  "group": "p3youStruck",
   "who": "lead",
   "hype": true,
-  "key": "p3.wrong.1.bjorn",
-  "text": "Wrong call from Bjorn!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.1.priya",
-  "text": "Wrong call from Priya!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.1.marcus",
-  "text": "Wrong call from Marcus!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.1.lena",
-  "text": "Wrong call from Lena!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.2.dami",
-  "text": "Dami guessed wrong, and that's going to cost them!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.2.rosa",
-  "text": "Rosa guessed wrong, and that's going to cost them!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.2.kenji",
-  "text": "Kenji guessed wrong, and that's going to cost them!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.2.aisha",
-  "text": "Aisha guessed wrong, and that's going to cost them!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.2.bjorn",
-  "text": "Bjorn guessed wrong, and that's going to cost them!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.2.priya",
-  "text": "Priya guessed wrong, and that's going to cost them!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.2.marcus",
-  "text": "Marcus guessed wrong, and that's going to cost them!"
- },
- {
-  "group": "p3wrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.wrong.2.lena",
-  "text": "Lena guessed wrong, and that's going to cost them!"
- },
- {
-  "group": "p3youRight",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.you.right",
-  "text": "You called it! The vault is yours!"
- },
- {
-  "group": "p3youWrong",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.you.wrong",
-  "text": "Wrong call! You'll have to pay up!"
- },
- {
-  "group": "p3youFooled",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.you.fooled",
-  "text": "They guessed wrong! You keep your marbles and take theirs!"
- },
- {
-  "group": "p3youCaught",
-  "who": "lead",
-  "hype": true,
-  "key": "p3.you.caught",
-  "text": "They read you! Those marbles are gone!"
+  "key": "cd.you.struck",
+  "text": "They found you! That's a life gone!"
  },
  {
   "group": "p3results",
   "who": "co",
   "hype": false,
-  "key": "p3.results.1",
-  "text": "Only the two finalists know the score. Up here, all we've seen is right or wrong."
+  "key": "cd.results.1",
+  "text": "Every move is public now, so look for the pattern. Your opponent certainly is."
  },
  {
   "group": "p3results",
   "who": "co",
   "hype": false,
-  "key": "p3.results.2",
-  "text": "Each finalist decrypts their own pouch, privately. The crowd stays in the dark."
+  "key": "cd.results.2",
+  "text": "The lives are out in the open. The next move never is."
  },
  {
   "group": "p3results",
   "who": "co",
   "hype": false,
-  "key": "p3.results.3",
-  "text": "Marbles only change hands, so each finalist can work out the other pouch. Nobody else can."
+  "key": "cd.results.3",
+  "text": "Same question every round. Where would you hide?"
  },
  {
-  "group": "p3empty",
+  "group": "p3knockout",
   "who": "co",
   "hype": false,
-  "key": "p3.empty",
-  "text": "A pouch is empty! The contract checked it, and revealed only that it's over."
+  "key": "cd.knockout",
+  "text": "Three hits. That's the knockout."
  },
  {
   "group": "p3cap",
   "who": "co",
   "hype": false,
-  "key": "p3.cap",
-  "text": "Six rounds done. The contract compares both pouches in secret, and reveals only the winner."
+  "key": "cd.cap",
+  "text": "Eight rounds done, and it goes on lives."
+ },
+ {
+  "group": "p3suddenWin",
+  "who": "co",
+  "hype": false,
+  "key": "cd.sudden.win",
+  "text": "One hit, one miss. Sudden death is over."
  },
  {
   "group": "p3coin",
   "who": "co",
   "hype": false,
-  "key": "p3.coin",
-  "text": "Dead level! Ten each! The encrypted coin decides it!"
+  "key": "cd.coin",
+  "text": "Still level after twelve rounds! The encrypted coin decides it!"
  },
  {
   "group": "p3champ",
@@ -2656,7 +2467,7 @@
   "group": "p3champCo",
   "who": "co",
   "hype": false,
-  "key": "p3.champ.co",
-  "text": "And now every secret can be decrypted for the replay. Every floor, every path, every pouch."
+  "key": "cd.champ.co",
+  "text": "And now every secret can be decrypted for the replay. Every floor, every path, every shot."
  }
 ]
