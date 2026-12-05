@@ -49,15 +49,16 @@ Every set change is a short cinematic of about 6 to 10 seconds. It also covers t
 - **The scan:** once per game, a private test of one pillar; others see "SCAN USED" on the LED wall.
 - **The end:** the path is decrypted and lit green row by row.
 
-### Stage 3: Marbles Duel (D37)
+### Stage 3: Cover Duel (D41, D42)
 
-- **The set:** the dome drops to near-darkness. Two finalists stand across a smoked-glass table on a lit round stage, under one spotlight. The host watches from the side.
-- **On the table, per finalist:** a glass jar (their pouch), a steel vault, and big ODD / EVEN buttons. Your jar is clear and shows your count; theirs is frosted with a "?". There are always exactly 20 marbles.
-- **Hiding:** the hider's vault lid is open for them while they choose, and marbles roll from their jar into it. On sealing, the lid shuts and the seam glows cyan.
-- **Calling:** the caller lights ODD or EVEN, then seals with a press.
-- **The wait:** hard cuts between the two faces while the chain checks the parity, then a close shot of the vault.
-- **The reveal:** the vault opens, a hologram shows the call, then RIGHT / WRONG. Marbles arc across the table to whoever gained: the winner celebrates, the loser slumps. Finalists see the count, because they can work it out from their own pouch. Spectators see an empty tray and an anonymous glow, and the wall says "COUNT STAYS PRIVATE".
-- **The end:** the champion is named and the camera circles them.
+- **The set:** a round platform with two rows of three barricades facing each other, a light wall behind each row in its finalist's colour, and a cyan line down the middle. The host stands off to one side as the referee.
+- **Choosing (30 s):** the camera sits high behind the near row (yours, when you play). Your finalist walks to the cover you pick and crouches; that cover's top edge glows, and a red marker sits on the opponent's cover you aim at.
+- **The tease:** an opponent who hasn't sealed yet is a backlit figure ducking between their covers and looking over the top. It is drawn at random by the viewer's browser, because the real hiding place is encrypted. Once they seal, the figure drops out of sight and their wall dims.
+- **The wait:** both rows go dark (darkness = encrypted) while the camera pushes in and the wall shows ciphertext.
+- **The reveal:** a cut to the side. Both finalists rise from their real covers and fire paint blasters at the same moment. A hit bursts on the opponent, who slumps while the shooter celebrates; a miss leaves a splat on the barricade for the rest of the duel.
+- **Round 5:** one barricade on each side tips over into the middle and goes dark; its buttons are disabled.
+- **Lives:** three lamps per finalist on the HUD, the LED wall and the tag over the far row.
+- **Champion:** crowd cutaway, then a slow arc around the winner.
 
 ### Finale: The Reveal (the fairness proof)
 

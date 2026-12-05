@@ -17,7 +17,7 @@ contracts/                 Hardhat project created from zama-ai/fhevm-hardhat-te
     lib/RevealQueue.sol    shared two-transaction public-decryption helper (replay-guarded)
     games/TrapdoorFloor.sol
     games/HiddenPath.sol
-    games/MarblesDuel.sol
+    games/CoverDuel.sol
   test/                    mock-mode tests, one file per game plus tournament flow
   deploy/
 app/                       Vite + React + TypeScript
@@ -110,7 +110,7 @@ Picks are public (D34), so Game 1 is the exception to the seat model above: a hu
 | **Nov 28–Dec 1** | `Tournament` + `RevealQueue` + `TrapdoorFloor` with mock tests (section 5). Gas/HCU measured. Deployed to Sepolia, one round played against bots. | Director + simulator, a full simulated Game 1 round |
 | **Dec 2–4** | Frontend chain adapter: lobby, join, solo vs 7 bots on Sepolia end to end | **Game 1 vertical slice** (final look), connected to the real chain |
 | **Dec 5–7** | `HiddenPath` + tests + adapter | Stage 2 set and transition |
-| **Dec 8–10** | `MarblesDuel` + tests, linking all three stages, practice modes | Stage 3 duel set |
+| **Dec 8–10** | `CoverDuel` + tests (replaced Marbles Duel, D41), linking all three stages, practice modes | Stage 3 duel set |
 | **Dec 11–12** | End-of-tournament reveal, README tables, measured HCU per function | Finale replay, intro fly-through, polish, low-graphics mode, performance check |
 | **Dec 13** | Final Sepolia deploy, full playtest, **make the GitHub repo public** (private since Nov 26), **submit** | Video capture (real human voice-over), X post |
 
