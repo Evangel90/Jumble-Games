@@ -3,6 +3,7 @@ import { decodeEventLog, type Abi, type Address, type Hex } from 'viem'
 import { ADDR, DEPLOY_BLOCK, chainNow, publicClient } from './config'
 import { coverDuelAbi, hiddenPathAbi, trapdoorFloorAbi, tournamentAbi } from './abi'
 import { RoomPoller, type RoomEvent } from './logs'
+import { useLedger } from './ledger'
 import { burnerAccount, useSession } from './session'
 import { send, sendIdempotent, TxError } from './tx'
 import { decryptPublic } from './zama'
@@ -139,7 +140,10 @@ export const useNet = create<NetState>((set, get) => {
     url.searchParams.set('room', id.toString())
     window.history.replaceState(null, '', url)
     poller?.stop()
+    // The poller reads from the block the room was made in, so the list is whole after a reload too.
+    useLedger.getState().begin(id)
     poller = new RoomPoller(id, await roomStartBlock(id), (groups) => {
+      useLedger.getState().add(groups)
       // Tournament events change the room; refresh it before the games see the batch.
       if (groups.some((g) => g.some((e) => e.source === 'tournament'))) void get().refreshRoom()
       listeners.forEach((fn) => fn(groups))
@@ -197,6 +201,7 @@ export const useNet = create<NetState>((set, get) => {
         url.searchParams.delete('room')
         window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
       }
+      useLedger.getState().end()
       set({ mode: 'practice', roomId: null, seat: -1, room: null, error: null })
     },
     suspend() {
