@@ -5,6 +5,7 @@ import { SeatGlyph } from "../SeatGlyph";
 import { useShow } from "../show";
 import { CAST, ME } from "../trapdoor/round";
 import { useNet } from "../../chain/net";
+import { Credits } from "../Credits";
 import {
   BREAK_ROUND,
   IMPACT_AT,
@@ -22,7 +23,9 @@ function Lives({ n }: { n: number }) {
   return (
     <span className="lives" aria-label={`${n} of ${START_LIVES} lives`}>
       {Array.from({ length: START_LIVES }, (_, i) => (
-        <i key={i} className={i < n ? "on" : ""} />
+        <i key={i} className={i < n ? "on" : ""}>
+          ♥
+        </i>
       ))}
     </span>
   );
@@ -190,6 +193,7 @@ export function DuelHud() {
 
       {st.phase !== "loading" && st.phase !== "intro" && <Plates />}
       <ChainList chain={st.chain} />
+      {st.champion !== null && <Credits />}
       {st.phase !== "loading" && <SoundToggle />}
       <LowerThird />
 
@@ -214,10 +218,15 @@ export function DuelHud() {
               </div>
             ) : st.locked[ME] ? (
               <div className="prompt">
-                <b>Sealed.</b> You're behind the{" "}
-                {SLOT_NAMES[st.myHide ?? 1].toLowerCase()} cover, aiming at{" "}
-                {oppName}'s {SLOT_NAMES[st.myShot ?? 1].toLowerCase()} cover.
-                Waiting for {oppName}.
+                {st.timedOut ? (
+                  <>
+                    <b>Time's up.</b> A default move has been selected for you.
+                  </>
+                ) : (
+                  <>
+                    <b>Sealed.</b> Waiting for {oppName}.
+                  </>
+                )}
                 <Timer left={left} />
               </div>
             ) : (
@@ -230,9 +239,10 @@ export function DuelHud() {
                         ? "A cover is down."
                         : "Hide and aim."}
                   </b>{" "}
-                  Pick a cover to hide behind and one of {oppName}'s to shoot
-                  at. {oppName} is doing the same, and neither of you can see
-                  the other's choice.
+                  Tap one of your covers to hide behind it and one of{" "}
+                  {oppName}'s to aim at it (or use the buttons), then seal
+                  both. {oppName} is doing the same, and neither of you can
+                  see the other's choice.
                   <Timer left={left} />
                 </div>
                 <div className="cover-picks">
@@ -274,7 +284,7 @@ export function DuelHud() {
                   {st.sending
                     ? "Encrypting & sending…"
                     : ready
-                      ? "Seal your move"
+                      ? "Seal target & position"
                       : st.myHide === null
                         ? "Pick a cover to hide behind"
                         : "Pick a cover to shoot at"}

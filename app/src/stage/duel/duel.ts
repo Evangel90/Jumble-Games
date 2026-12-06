@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { ME } from '../trapdoor/round'
 import type { ChainStep } from '../trapdoor/round'
 import { useShow } from '../show'
-import { CHOOSE_S as CHOOSE_DEFAULT, canStillSend, onlineClock } from '../clock'
+import { CHOOSE_S as CHOOSE_DEFAULT, canStillSend, isLate, onlineClock } from '../clock'
 
 /**
  * Game 3 director: Cover Duel (D41). Each round both finalists seal two choices at the same
@@ -29,13 +29,18 @@ export type Ending = 'knockout' | 'lives' | 'sudden' | 'coin'
 const params = new URLSearchParams(window.location.search)
 const CHOOSE_S = Number(params.get('choose') ?? CHOOSE_DEFAULT)
 const INTRO_S = 14
-export const STEP_S = 3.2
-export const CHECK_S = 7
+export const STEP_S = 2.6
+export const CHECK_S = 5
 /** Reveal timeline (seconds after the moves come back): both rise, both fire, the paint lands. */
 export const RISE_AT = 0.7
 export const FIRE_AT = 1.9
 export const IMPACT_AT = 2.15
 const REVEAL_S = 6.6
+/** Bots seal this long into a round (seconds), or sooner once you have sealed. */
+const BOT_SEAL_MIN = 4
+const BOT_SEAL_SPREAD = 5
+const AFTER_YOU_MIN = 1.2
+const AFTER_YOU_SPREAD = 1.3
 const RESULTS_S = 5
 
 export type DuelPhase = 'loading' | 'intro' | 'choosing' | 'stepping' | 'checking' | 'reveal' | 'results'
@@ -71,6 +76,8 @@ interface DuelState {
 
   myHide: number | null
   myShot: number | null
+  /** The clock ran out this round: your move was chosen for you. */
+  timedOut: boolean
 
   verdict: Verdict | null
   revealAt: number
@@ -162,6 +169,7 @@ const fresh = (finalists: [number, number]) => {
     locked: Array(8).fill(false),
     myHide: null as number | null,
     myShot: null as number | null,
+    timedOut: false,
     verdict: null as Verdict | null,
     revealAt: 0,
     history: [] as Verdict[],
@@ -203,6 +211,17 @@ export const useDuel = create<DuelState>((set, get) => {
     set({ ...fresh(finalists) })
   }
 
+  /** A bot seals its (simulated) move. */
+  function sealBot(seat: number, round: number) {
+    const s2 = get()
+    if (s2.phase !== 'choosing' || s2.round !== round || s2.locked[seat]) return
+    botMoves.set(seat, { hide: pick(standing(s2, seat)), shot: pick(standing(s2, opponentOf(s2, seat))) })
+    const locked = [...s2.locked]
+    locked[seat] = true
+    set({ locked })
+    maybeResolve()
+  }
+
   function startRound() {
     clearTimers()
     const st = get()
@@ -216,28 +235,22 @@ export const useDuel = create<DuelState>((set, get) => {
       locked: Array(8).fill(false),
       myHide: null,
       myShot: null,
+      timedOut: false,
       verdict: null,
       revealAt: 0,
       chain: [],
     })
-    // Bots take their time: they're seen moving between their covers until they seal.
+    // Bots take a moment: they're seen moving between their covers until they seal.
     for (const seat of st.finalists) {
       if (seat === ME) continue
-      later(7 + Math.random() * 8, () => {
-        if (get().phase !== 'choosing') return
-        const s2 = get()
-        botMoves.set(seat, { hide: pick(standing(s2, seat)), shot: pick(standing(s2, opponentOf(s2, seat))) })
-        const locked = [...s2.locked]
-        locked[seat] = true
-        set({ locked })
-        maybeResolve()
-      })
+      later(BOT_SEAL_MIN + Math.random() * BOT_SEAL_SPREAD, () => sealBot(seat, round))
     }
     later(CHOOSE_S, () => {
       const s2 = get()
       if (s2.phase !== 'choosing' || !playing() || s2.locked[ME]) return
       // Out of time: the missing choices are made for you.
       fillMine()
+      set({ timedOut: true })
       get().lockIn()
     })
   }
@@ -352,12 +365,19 @@ export const useDuel = create<DuelState>((set, get) => {
         // A failure after the round moved on (deadline auto-move) isn't worth showing.
         duelHooks.move!(toLogical(st, ME, st.myHide), toLogical(st, opponentOf(st, ME), st.myShot))
           .then(() => get().netLocked(ME))
-          .catch((e: Error) => set({ sending: false, netError: get().phase === 'choosing' && get().round === st.round ? e.message : null }))
+          .catch((e: Error) => {
+            const live = get().phase === 'choosing' && get().round === st.round
+            // It arrived after the round closed: the contract makes the move, and that's all the player needs to know.
+            if (live && isLate(e)) set({ sending: false, netError: null, timedOut: true, locked: get().locked.map((l, k) => l || k === ME) })
+            else set({ sending: false, netError: live ? e.message : null })
+          })
         return
       }
       const locked = [...st.locked]
       locked[ME] = true
       set({ locked })
+      // Once you've sealed, a bot doesn't keep you waiting.
+      for (const seat of st.finalists) if (seat !== ME) later(AFTER_YOU_MIN + Math.random() * AFTER_YOU_SPREAD, () => sealBot(seat, st.round))
       maybeResolve()
     },
     // ---- online: the chain driver feeds these ------------------------------------------------
@@ -385,6 +405,7 @@ export const useDuel = create<DuelState>((set, get) => {
         locked: Array(8).fill(false),
         myHide: null,
         myShot: null,
+        timedOut: false,
         verdict: null,
         revealAt: 0,
         chain: [],
@@ -396,15 +417,17 @@ export const useDuel = create<DuelState>((set, get) => {
       for (const seat of st.finalists) {
         if (!st.isBot[seat]) continue
         if (o.instant) get().netLocked(seat)
-        else later(7 + Math.random() * 8, () => get().netLocked(seat))
+        else later(BOT_SEAL_MIN + Math.random() * BOT_SEAL_SPREAD, () => get().netLocked(seat))
       }
       // Out of time: this browser sends your move (your choices so far, the rest at random).
       if (o.deadline > 0)
         later(get().phaseLength, () => {
           const s2 = get()
           if (s2.phase !== 'choosing' || s2.round !== o.round || !playing() || s2.locked[ME] || s2.sending) return
-          if (!canStillSend(o.deadline)) return
+          // Too late even to send: the contract draws your move when the round is advanced.
+          if (!canStillSend(o.deadline)) return void set({ timedOut: true, locked: s2.locked.map((l, k) => l || k === ME) })
           fillMine()
+          set({ timedOut: true })
           get().lockIn()
         })
     },
@@ -414,6 +437,8 @@ export const useDuel = create<DuelState>((set, get) => {
       const locked = [...st.locked]
       locked[seat] = true
       set({ locked, ...(seat === ME ? { sending: false } : {}) })
+      // Your move is in: a bot opponent is shown sealing straight after (its move is drawn on-chain at the resolve).
+      if (seat === ME) for (const s of st.finalists) if (st.isBot[s]) later(AFTER_YOU_MIN + Math.random() * AFTER_YOU_SPREAD, () => get().netLocked(s))
     },
     netResolved: () => {
       if (get().phase !== 'choosing') return

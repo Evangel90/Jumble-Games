@@ -7,9 +7,10 @@ import { useCharacter, type ClipId } from '../../scene/characters/useCharacter'
 import { drawGlyph } from '../../scene/jumbler/seats'
 import { flash, fx } from '../fx'
 import { CAST, ME } from '../trapdoor/round'
+import { Podium, Trophy, ceremonyT, cup } from './Ceremony'
 import { Platform, Towers } from './DuelDressing'
 import { FIRE_AT, IMPACT_AT, RISE_AT, START_LIVES, livesShown, opponentOf, standing, useDuel, type Verdict } from './duel'
-import { COVER_Z, GAP, STAND_Z, slotX } from './layout'
+import { CEREMONY, COVER_Z, GAP, HEART, PODIUM_H, STAND_Z, heartPath, podiumLift, slotX, suspense } from './layout'
 import { Particles, emitDrops, emitPuff, softDisc } from './particles'
 
 /**
@@ -272,13 +273,18 @@ function splatsOn(history: Verdict[], current: Verdict | null, landed: boolean, 
 const _p = new THREE.Vector3()
 const _d = new THREE.Vector3()
 
+/** Can you choose this cover right now (yours to hide behind, theirs to aim at)? */
+function pickable(st: ReturnType<typeof useDuel.getState>, seat: number, slot: number) {
+  return st.phase === 'choosing' && st.finalists.includes(ME) && !st.locked[ME] && !st.sending && st.broken[seat] !== slot
+}
+
 function Cover({ seat, side, slot }: { seat: number; side: number; slot: number }) {
   const body = useRef<THREE.Group>(null)
   const top = useRef<THREE.MeshBasicMaterial>(null)
   const target = useRef<THREE.Mesh>(null)
   const scorch = useRef<THREE.Mesh>(null)
   const splats = useRef<(THREE.Group | null)[]>([])
-  const c = useRef({ fall: 0, down: false, glow: 0.8, smokeAt: 0 })
+  const c = useRef({ fall: 0, down: false, glow: 0.8, smokeAt: 0, hover: false })
   const seatColor = useMemo(() => new THREE.Color(CAST[seat].color), [seat])
   const oppColor = useDuel((s) => CAST[opponentOf(s, seat)].color)
   // Box faces: +x, −x, +y, −y, front (+z, towards the middle), back.
@@ -335,8 +341,15 @@ function Cover({ seat, side, slot }: { seat: number; side: number; slot: number 
     // Your own choice glows in your colour; nobody else's is known.
     const mine = seat === ME && pending && st.myHide === slot
     const shown = st.phase === 'reveal' && st.verdict?.hide[seat] === slot && t - st.revealAt >= RISE_AT
-    const want = broken ? 0.02 : mine ? 2.6 + 0.5 * Math.sin(clock.elapsedTime * 5) : shown ? 2.2 : dark ? 0.45 : 0.95
-    s.glow += (want - s.glow) * (1 - Math.exp(-dt * 9))
+    // Sealed: a light runs back and forth along each row, faster and faster. It could be any of them.
+    const row = standing(st, seat)
+    const lap = Math.max(1, row.length * 2 - 2)
+    const at = Math.floor(suspense.phase) % lap
+    const chased = dark && row[at < row.length ? at : lap - at] === slot
+    // A cover you can pick lifts under the pointer.
+    const hover = s.hover && pickable(st, seat, slot)
+    const want = broken ? 0.02 : mine ? 2.6 + 0.5 * Math.sin(clock.elapsedTime * 5) : shown ? 2.2 : dark ? (chased ? 2.3 : 0.28) : hover ? 1.9 : 0.95
+    s.glow += (want - s.glow) * (1 - Math.exp(-dt * (dark ? 22 : 9)))
     mats.front.emissiveIntensity = s.glow
     mats.back.emissiveIntensity = s.glow * 0.9
     top.current?.color.copy(seatColor).multiplyScalar(broken ? 0.04 : 0.35 + s.glow * 0.75)
@@ -401,6 +414,28 @@ function Cover({ seat, side, slot }: { seat: number; side: number; slot: number 
         <mesh position={[0, COVER_H + 0.065, 0]}>
           <boxGeometry args={[COVER_W - 0.04, 0.05, COVER_D + 0.03]} />
           <meshBasicMaterial ref={top} color={CAST[seat].color} toneMapped={false} />
+        </mesh>
+        {/* Tap the set to choose: one of your own covers to hide behind it, one of theirs to aim at it. */}
+        <mesh
+          position={[0, COVER_H / 2 + 0.1, seat === ME ? -0.55 : 0]}
+          onPointerDown={(e) => {
+            const st = useDuel.getState()
+            if (!pickable(st, seat, slot)) return
+            e.stopPropagation()
+            if (seat === ME) st.setHide(slot)
+            else st.setShot(slot)
+          }}
+          onPointerOver={() => {
+            c.current.hover = true
+            if (pickable(useDuel.getState(), seat, slot)) document.body.style.cursor = 'pointer'
+          }}
+          onPointerOut={() => {
+            c.current.hover = false
+            document.body.style.cursor = ''
+          }}
+        >
+          <boxGeometry args={[COVER_W + 0.28, COVER_H + 0.3, seat === ME ? 1.7 : 0.6]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
         </mesh>
         {/* Your target. */}
         <mesh ref={target} position={[0, COVER_H * 0.56, COVER_D / 2 + 0.05]} visible={false}>
@@ -584,19 +619,18 @@ function RowTag({ seat, side }: { seat: number; side: number }) {
     ctx.fillStyle = '#ffffff'
     ctx.font = '700 60px "Barlow Condensed", sans-serif'
     ctx.fillText(CAST[seat].name.toUpperCase(), 122, 62)
-    // Lives: three lamps.
+    // Lives: three hearts.
     for (let i = 0; i < START_LIVES; i++) {
-      ctx.beginPath()
-      ctx.arc(52 + i * 54, 146, 19, 0, Math.PI * 2)
-      ctx.fillStyle = i < lives ? CAST[seat].color : 'rgba(255,255,255,0.1)'
+      heartPath(ctx, 54 + i * 60, 144, 25)
+      ctx.fillStyle = i < lives ? HEART : 'rgba(255,255,255,0.1)'
       ctx.fill()
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+      ctx.strokeStyle = i < lives ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.3)'
       ctx.lineWidth = 3
       ctx.stroke()
     }
     ctx.fillStyle = status === 'SEALED' ? '#7fdcff' : status === 'CHAMPION' ? '#8EE04A' : status === 'SUDDEN DEATH' ? '#ff6b7a' : '#aab3c5'
     ctx.font = '600 40px "Barlow Condensed", sans-serif'
-    ctx.fillText(status, 216, 148)
+    ctx.fillText(status, 232, 148)
     tex.needsUpdate = true
   })
   return (
@@ -667,21 +701,13 @@ const _dir = new THREE.Vector3()
 const _scale = new THREE.Vector3()
 const _aim = new THREE.Vector3()
 const _joint = new THREE.Vector3()
+const _bend = new THREE.Vector3()
 const _bx = new THREE.Vector3()
 const _bz = new THREE.Vector3()
 const _basis = new THREE.Matrix4()
 const _want = new THREE.Quaternion()
 const _parent = new THREE.Quaternion()
 const UP = new THREE.Vector3(0, 1, 0)
-/** Stains on the chest: x, y (metres from the upper-spine joint) and size. */
-const STAINS: [number, number, number][] = [
-  [0.05, 0.07, 0.24],
-  [-0.08, -0.04, 0.2],
-  [0.03, -0.15, 0.18],
-]
-/** How far in front of the spine joint the shirt is. */
-const STAIN_OUT = 0.15
-const STAIN_GEO = new THREE.PlaneGeometry(1, 1)
 
 /**
  * Turn a Mixamo limb bone so it points along `dir` (world space), by `weight`. A Mixamo bone's
@@ -729,29 +755,21 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
       muzzles.delete(seat)
     }
   }, [hands, blaster, seat])
-  // Paint that found them stays on their shirt: one stain per hit, in the opponent's colour.
+  // Paint that found them stays on their shirt (in the jersey's own shader, so it lies on the cloth).
   const oppColor = useDuel((st) => CAST[opponentOf(st, seat)].color)
-  const stains = useMemo(() => {
-    const g = new THREE.Group()
-    STAINS.forEach(([x, y, size], i) => {
-      const m = new THREE.Mesh(STAIN_GEO, new THREE.MeshBasicMaterial({ map: splatTexture((seat + i) % SPLAT_KINDS), color: oppColor, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }))
-      m.position.set(x, y, STAIN_OUT)
-      m.rotation.z = i * 2.1 + seat
-      m.scale.setScalar(size)
-      m.visible = false
-      g.add(m)
+  const paint = useMemo(() => {
+    let found: { color: THREE.Color; stains: { value: number } } | null = null
+    char.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material
+      for (const one of Array.isArray(m) ? m : m ? [m] : []) if (one.userData.paint) found = one.userData.paint
     })
-    return g
-  }, [seat, oppColor])
+    return found as { color: THREE.Color; stains: { value: number } } | null
+  }, [char.scene])
   useEffect(() => {
-    const chest = bones.Spine2
-    if (!chest) return
-    chest.add(stains)
-    chest.updateWorldMatrix(true, false)
-    chest.getWorldScale(_scale)
-    stains.scale.setScalar(1 / (_scale.x || 1))
-    return () => void chest.remove(stains)
-  }, [bones, stains])
+    paint?.color.set(oppColor)
+    // The cast's materials are shared with the other games: leave the shirt clean.
+    return () => void (paint && (paint.stains.value = 0))
+  }, [paint, oppColor])
   const c = useRef({
     x: 0,
     vel: 0,
@@ -846,6 +864,18 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
     }
     s.phase = st.phase
 
+    // The prize-giving: the champion goes to centre stage (behind the cut to the crowd), is
+    // lifted on the podium, then takes the cup and holds it to their chest and celebrates.
+    const ct = ceremonyT(st)
+    const champ = st.champion === seat
+    const onStage = champ && ct >= CEREMONY.onStage
+    const reach = champ ? ease((ct - CEREMONY.reach) / (CEREMONY.grab - CEREMONY.reach)) : 0
+    const raise = champ ? ease((ct - CEREMONY.grab) / (CEREMONY.lifted - CEREMONY.grab)) : 0
+    // Then they celebrate with it: bouncing on the spot, swaying, one fist punching the air.
+    const since = ct - CEREMONY.lifted
+    const party = champ ? ease(since / 0.6) : 0
+    const beatAt = since * Math.PI * 1.75
+    const hop = party * Math.abs(Math.sin(beatAt)) * 0.1
     if (st.champion !== null) {
       visible = true
       crouch = 0
@@ -854,10 +884,11 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
         s.champKey = `${st.game}`
         s.champAt = t
         s.until = Infinity
-        char.play(st.champion === seat ? 'victory' : 'defeated', { restart: true, fade: 0.3 })
-      } else if (st.champion === seat && t - s.champAt > 4.5) {
-        s.champAt = t
-        char.play('victory', { restart: true, fade: 0.3 })
+        char.play(champ ? 'victory' : 'defeated', { restart: true, fade: 0.3 })
+      } else if (champ && s.until === Infinity && ct >= CEREMONY.reach) {
+        // Out of the cheer and into taking the cup: the arms are posed from here on.
+        s.until = 0
+        char.play('idle', { fade: 0.45 })
       }
     } else if (s.until === Infinity) s.until = 0
 
@@ -890,7 +921,14 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
     while (dy < -Math.PI) dy += Math.PI * 2
     s.yaw += dy * (1 - Math.exp(-dt * 9))
 
-    if (t > s.until) {
+    if (onStage) {
+      s.x = 0
+      s.vel = 0
+      s.yaw = Math.PI / 2
+    }
+    if (st.champion !== null) {
+      if (champ && t > s.until) char.play('idle', { fade: 0.45 })
+    } else if (t > s.until) {
       const tense = st.phase === 'stepping' || st.phase === 'checking' || st.phase === 'reveal'
       if (moving) char.play('walk', { fade: 0.18, timeScale: 1.1 + 0.6 * run })
       else char.play(tense || seat !== ME ? 'nervous' : 'idle', { fade: 0.3 })
@@ -904,8 +942,10 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
     const recoil = st.phase === 'reveal' && k >= FIRE_AT && !struckNow ? Math.exp(-(k - FIRE_AT) * 9) : 0
 
     g.visible = visible
-    g.position.set(s.x, -0.55 * s.crouch, side * (STAND_Z + 0.3 * s.stagger))
+    if (onStage) g.position.set(0, PODIUM_H * podiumLift(ct) + hop, 0)
+    else g.position.set(s.x, -0.55 * s.crouch, side * (STAND_Z + 0.3 * s.stagger))
     g.rotation.y = s.yaw
+    blaster.visible = !onStage
     const reacting = t <= s.until
     const pose: PoseLayer = reacting
       ? {}
@@ -918,9 +958,69 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
           tilt: s.crouch > 0.5 && !moving ? Math.sin(clock.elapsedTime * 1.3 + seat) * 0.03 : 0,
           lookDown: s.crouch * 0.04,
         }
+    if (party > 0) {
+      pose.tilt = party * Math.sin(beatAt * 0.5) * 0.09
+      pose.lean = -0.07 * party
+      // Knees give as they land.
+      pose.tuck = party * (1 - Math.abs(Math.sin(beatAt))) * 0.12
+    }
     applyPose(g, bones, pose)
 
-    if (!reacting && bones.RightArm && bones.LeftArm) {
+    if (champ) {
+      // Body axes in the world: forward and the champion's left.
+      const fwx = Math.sin(s.yaw)
+      const fwz = Math.cos(s.yaw)
+      // Where the cup waits: in front of their chest.
+      cup.offer.set(g.position.x + fwx * 0.4, g.position.y + 1.29, g.position.z + fwz * 0.4)
+      cup.yaw = s.yaw
+      cup.held = ct >= CEREMONY.grab - 0.25 ? Math.min(1, (ct - (CEREMONY.grab - 0.25)) / 0.25) : 0
+      if (reach > 0 && bones.RightArm && bones.LeftArm) {
+        // Arms out to take it, then drawn in and held against the chest, elbows at their sides.
+        const breath = Math.sin(clock.elapsedTime * 1.7) * 0.008
+        const fwd = 0.4 - 0.15 * raise
+        const high = 1.24 - 0.2 * raise + breath
+        for (const k of [1, -1]) {
+          const arm = k > 0 ? bones.LeftArm : bones.RightArm
+          const fore = k > 0 ? bones.LeftForeArm : bones.RightForeArm
+          const hand = k > 0 ? hands.left : hands.right
+          // Each hand to its own side of the stem; celebrating, the left arm cradles it alone.
+          const off = 0.085 * k * (1 - party)
+          _aim.set(g.position.x + fwx * fwd + fwz * off, g.position.y + high, g.position.z + fwz * fwd - fwx * off)
+          // Upper arm: at the cup while reaching, then down beside the ribs, elbow a little out.
+          _dir.copy(_aim).sub(arm.getWorldPosition(_joint)).normalize()
+          _bend.set(fwx * 0.12 + fwz * 0.3 * k, -0.94, fwz * 0.12 - fwx * 0.3 * k).normalize()
+          _dir.lerp(_bend, raise).normalize()
+          pointBone(arm, _dir, reach)
+          // Forearm and hand: from the elbow to the stem.
+          if (fore) {
+            _dir.copy(_aim).sub(fore.getWorldPosition(_joint)).normalize()
+            pointBone(fore, _dir, reach)
+            pointBone(hand, _dir, reach)
+          }
+        }
+        if (hands.left) hands.left.getWorldPosition(_aim)
+        if (party > 0 && bones.RightForeArm) {
+          // The right fist punches the air on every bounce.
+          const punch = 0.5 + 0.5 * Math.sin(beatAt * 2 - 0.6)
+          _dir.set(fwx * 0.12 - fwz * 0.34, 0.93, fwz * 0.12 + fwx * 0.34).normalize()
+          pointBone(bones.RightArm, _dir, party)
+          const bent = 0.75 * (1 - punch)
+          _dir.set(fwx * bent - fwz * 0.08, 1, fwz * bent + fwx * 0.08).normalize()
+          pointBone(bones.RightForeArm, _dir, party)
+          pointBone(hands.right, _dir, party)
+        }
+        if (hands.left && hands.right) {
+          // (_aim: the left hand, read before the right arm went up.)
+          hands.right.getWorldPosition(_joint)
+          cup.hold.addVectors(_aim, _joint).multiplyScalar(0.5).lerp(_aim, party)
+          // The palms close round the stem, a little beyond the wrists.
+          cup.hold.x += fwx * 0.07
+          cup.hold.z += fwz * 0.07
+          cup.hold.y += 0.07 - 0.06 * raise
+        }
+      } else cup.hold.copy(cup.offer)
+    }
+    if (!champ && !reacting && bones.RightArm && bones.LeftArm) {
       // Body axes in the world: forward and the finalist's left.
       const fx = Math.sin(s.yaw)
       const fz = Math.cos(s.yaw)
@@ -964,8 +1064,10 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
       }
     }
     ;(blaster.userData.track as (() => void) | undefined)?.()
-    const hits = START_LIVES - livesShown(st, seat)
-    stains.children.forEach((m, i) => (m.visible = i < hits))
+    // Every hit they've taken this duel (sudden-death hits too), the newest from the moment it lands.
+    const past = st.history.filter((h) => h.hit[seat] && h !== v).length
+    const hits = past + (v && v.hit[seat] && (st.phase !== 'reveal' || k >= IMPACT_AT) ? 1 : 0)
+    if (paint) paint.stains.value = Math.min(4, hits)
     // Your own finalist stays lit; an unsealed opponent is only a shape against their light wall.
     if (rim.current) {
       const lit = known || st.phase === 'reveal' || st.phase === 'results' || st.phase === 'intro' || st.phase === 'loading'
@@ -1118,6 +1220,7 @@ export function DuelSet() {
       <Platform />
       <Towers />
       <CentreSpot />
+      <Podium />
       <Particles />
       {finalists.map((seat, i) => {
         const side = i === 0 ? 1 : -1
@@ -1144,6 +1247,7 @@ export function Finalists() {
     <>
       <Finalist key={`f-${a}`} seat={a} side={1} />
       <Finalist key={`f-${b}`} seat={b} side={-1} />
+      <Trophy />
     </>
   )
 }

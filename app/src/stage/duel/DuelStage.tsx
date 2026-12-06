@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { BroadcastPost } from '../BroadcastPost'
 import { preloadCharacters } from '../../scene/characters/useCharacter'
 import { drawGlyph } from '../../scene/jumbler/seats'
-import { LENS, dolly, useBroadcastCamera } from '../broadcast'
+import { LENS, dolly, useBroadcastCamera, type Shot } from '../broadcast'
 import { crowdShot, hostShot, hostTalking } from '../shots'
 
 // The host stands off the platform's −X side, clear of both rows and the side camera.
@@ -21,9 +21,10 @@ import { CAST, HOST_ID, ME } from '../trapdoor/round'
 import '../stage.css'
 import { Celebration, SetFill } from './DuelDressing'
 import { DuelHud } from './DuelHud'
-import { DuelSet, Finalists, faceAt, sideOf } from './DuelSet'
+import { DuelSet, Finalists } from './DuelSet'
 import { DuelShow } from './DuelShow'
-import { BREAK_ROUND, IMPACT_AT, RISE_AT, ROUND_CAP, START_LIVES, livesShown, opponentOf, useDuel, type DuelPhase } from './duel'
+import { BREAK_ROUND, CHECK_S, IMPACT_AT, ROUND_CAP, START_LIVES, STEP_S, livesShown, opponentOf, useDuel, type DuelPhase } from './duel'
+import { CEREMONY, COVER_Z, HEART, PODIUM_H, STAND_Z, heartPath, slotX, suspense } from './layout'
 
 preloadCharacters([...CAST.map((c) => c.id), HOST_ID])
 
@@ -50,6 +51,12 @@ function DuelFx() {
     fx.cold = 0
     fx.wash = 0
     fx.flash *= Math.exp(-dt * 4)
+    // The sealed wait: tension climbs to the reveal (online the wait's length isn't known, so it climbs over 12 s).
+    const sealed = st.phase === 'stepping' || st.phase === 'checking'
+    const into = st.phase === 'checking' ? STEP_S + fx.t : fx.t
+    const want = sealed ? Math.min(1, into / (st.online ? 12 : STEP_S + CHECK_S)) : 0
+    suspense.level += (want - suspense.level) * (1 - Math.exp(-dt * (sealed ? 6 : 3)))
+    suspense.phase += dt * (1.6 + 4.4 * suspense.level)
   })
   return null
 }
@@ -65,14 +72,91 @@ const BACK_AT = new THREE.Vector3(0, 0.1, 0.9)
 const BACK_NEAR = new THREE.Vector3(0, 4.4, 10.0)
 const SIDE_POS = new THREE.Vector3(7.3, 3.3, 0)
 const SIDE_AT = new THREE.Vector3(0, 0.95, 0)
+/** How long the push-in behind your finalist lasts during the shoot-out. */
+const REVEAL_PUSH_S = 6
+
+/**
+ * While moves are sealed the director cuts round the set every few seconds, each shot a slow
+ * steady dolly: nothing on screen changes, so the pictures have to carry the wait.
+ *   top   a crane coming down over both rows
+ *   far   low along the front of the far row's covers: which one?
+ *   near  the same along the near row
+ *   aim   pushing in on the cover you sealed your shot at
+ *   mine  your finalist, down behind the cover you chose
+ *   back  the view across the covers, pushing in
+ */
+type Beat = 'top' | 'far' | 'near' | 'aim' | 'mine' | 'back'
+const BEAT_S = 2.5
+const SEALED_PLAYING: Beat[] = ['top', 'mine', 'aim', 'far']
+const SEALED_WATCHING: Beat[] = ['top', 'far', 'near', 'back']
+const WAITING: Beat[] = ['far', 'mine', 'back']
+
+function beat(shot: Shot, list: Beat[], elapsed: number, st: ReturnType<typeof useDuel.getState>) {
+  const n = Math.floor(Math.max(0, elapsed) / BEAT_S)
+  const e = dolly(elapsed - n * BEAT_S, BEAT_S)
+  let kind = list[n % list.length]
+  if ((kind === 'mine' && st.myHide === null) || (kind === 'aim' && st.myShot === null)) kind = 'back'
+  shot.key = `sealed-${kind}-${n}`
+  shot.cut = true
+  shot.smooth = 0.7
+  switch (kind) {
+    case 'top':
+      shot.pos.set(0, 10.6 - 2.4 * e, 3.6)
+      shot.at.set(0, 0, 0.1)
+      break
+    case 'far':
+    case 'near': {
+      const side = kind === 'far' ? -1 : 1
+      // From the other side of the line, so the whole row is in frame as the camera tracks past.
+      const x = (n % 2 ? -1 : 1) * (-1.3 + 2.6 * e)
+      shot.pos.set(x, 1.0, -side * 1.7)
+      shot.at.set(x * 0.4, 0.85, side * COVER_Z)
+      break
+    }
+    case 'aim': {
+      const x = slotX(st.myShot!)
+      shot.pos.set(x * 0.5, 1.3, 1.0 - 0.9 * e)
+      shot.at.set(x, 0.72, -COVER_Z)
+      break
+    }
+    case 'mine': {
+      const x = slotX(st.myHide!)
+      // From the middle of the platform's side, so the camera stays on the deck.
+      const from = x > 0 ? -1 : 1
+      shot.pos.set(x + from * 1.7, 1.1, STAND_Z + 0.75 - 0.25 * e)
+      shot.at.set(x, 0.8, STAND_Z - 0.2)
+      break
+    }
+    case 'back':
+      shot.pos.lerpVectors(BACK_POS, BACK_NEAR, e)
+      shot.at.copy(BACK_AT)
+      break
+  }
+}
+
+/** When you sealed this round (the waiting shots count from here). */
+const mySeal = { key: '', at: 0 }
 
 function DuelCamera() {
   useBroadcastCamera((shot, t) => {
     const st = useDuel.getState()
+    const playing = st.finalists.includes(ME)
     const side = () => {
       shot.key = 'side'
       shot.pos.copy(SIDE_POS)
       shot.at.copy(SIDE_AT)
+    }
+    // The shoot-out as you live it: over your own finalist's shoulder, raised enough to see past
+    // them to all three far covers, pushing in slowly as the paint crosses.
+    const behind = () => {
+      const x = st.myHide !== null ? slotX(st.myHide) : 0
+      const aim = st.myShot !== null ? slotX(st.myShot) : 0
+      const e = dolly(st.phase === 'reveal' ? fx.t : REVEAL_PUSH_S, REVEAL_PUSH_S)
+      // Off the shoulder away from the shot, so the blaster arm and the paint stay in frame.
+      const off = aim > x ? -0.75 : aim < x ? 0.75 : x > 0 ? -0.75 : 0.75
+      shot.key = 'behind'
+      shot.pos.set(x * 0.75 + off, 3.05 - 0.25 * e, STAND_Z + 3.9 - 0.7 * e)
+      shot.at.set(x * 0.35 + aim * 0.3, 0.95, -0.6)
     }
     switch (st.phase) {
       case 'loading':
@@ -97,49 +181,59 @@ function DuelCamera() {
         shot.smooth = 0.6
         break
       }
-      case 'choosing':
+      case 'choosing': {
+        // You've sealed and your opponent hasn't: watch them make up their mind.
+        if (playing && st.locked[ME]) {
+          const key = `${st.game}-${st.round}`
+          if (mySeal.key !== key) {
+            mySeal.key = key
+            mySeal.at = performance.now() / 1000
+          }
+          beat(shot, WAITING, performance.now() / 1000 - mySeal.at, st)
+          break
+        }
         shot.key = 'back'
         shot.pos.copy(BACK_POS)
         shot.at.copy(BACK_AT)
         break
+      }
       case 'stepping':
-      case 'checking': {
-        // Hold the view across the covers and push in slowly through the whole wait.
-        const e = dolly(st.phase === 'checking' ? fx.t + 3.2 : fx.t, 3.2 + st.phaseLength)
-        shot.key = 'back'
-        shot.pos.lerpVectors(BACK_POS, BACK_NEAR, e)
-        shot.at.copy(BACK_AT)
-        shot.smooth = 1.1
+      case 'checking':
+        beat(shot, playing ? SEALED_PLAYING : SEALED_WATCHING, st.phase === 'checking' ? STEP_S + fx.t : fx.t, st)
         break
-      }
-      case 'reveal': {
-        const k = performance.now() / 1000 - st.revealAt
-        if (k < RISE_AT - 0.25) {
-          shot.key = 'back'
-          shot.pos.copy(BACK_NEAR)
-          shot.at.copy(BACK_AT)
-        } else {
-          // Both stand and fire: from the side, so both shots are in frame.
-          shot.cut = true
-          side()
-          shot.smooth = 0.9
-        }
+      case 'reveal':
+        // Both stand and fire. Playing: from behind your own finalist. Watching: from the side,
+        // so both shots are in frame. Never late for this one.
+        shot.cut = true
+        shot.force = true
+        if (playing) behind()
+        else side()
+        shot.smooth = 0.9
         break
-      }
       case 'results':
         if (st.champion !== null && fx.t < 2.6) crowdShot(shot, Math.PI * 0.85, t)
         else if (st.champion !== null) {
-          // The champion from the front, over their own barricade, with a very slow arc towards
-          // centre. High enough to clear the cover, so nothing stands between them and the lens.
+          // The prize-giving at centre stage, filmed from +X (the way the champion faces).
           shot.cut = true
-          const cs = sideOf(st.champion)
-          const f = faceAt(cs)
-          const a = 0.75 - 0.5 * dolly(fx.t - 2.6, 14)
-          shot.key = 'champion'
-          shot.pos.set(Math.sin(a) * 2.7, 2.55, f.z - cs * Math.cos(a) * 3.7)
-          shot.at.set(f.x, 1.22, f.z)
+          if (fx.t < CEREMONY.lifted - 0.35) {
+            // Wide enough for the podium rising and the cup coming down to them.
+            const e = dolly(fx.t - CEREMONY.cut, CEREMONY.lifted - CEREMONY.cut)
+            shot.key = 'podium'
+            shot.pos.set(6.9 - 0.8 * e, 2.9, 2.0 - 0.5 * e)
+            shot.at.set(0, 0.8 + 0.35 * e, 0)
+          } else {
+            // Holding the cup: closer, from the front, then a slow arc out to take in the stage. Framed
+            // so the podium sits above the controls at the bottom of the screen.
+            const e = dolly(fx.t - CEREMONY.lifted, 18)
+            const a = 0.42 - 0.95 * e
+            const r = 5.0 + 2.6 * e
+            shot.key = 'lift'
+            shot.pos.set(Math.cos(a) * r, 2.3 + 1.3 * e, Math.sin(a) * r)
+            shot.at.set(0, PODIUM_H + 0.7, 0)
+          }
           shot.smooth = 1.2
-        } else side()
+        } else if (playing) behind()
+        else side()
         break
     }
   })
@@ -169,12 +263,11 @@ function names(ctx: CanvasRenderingContext2D, y: number) {
       ctx.fillText(st.champion === seat ? 'CHAMPION' : 'RUNNER-UP', x - 70, y + 46)
       return
     }
-    // Lives are public: three lamps each.
+    // Lives are public: three hearts each.
     const lives = livesShown(st, seat)
     for (let l = 0; l < START_LIVES; l++) {
-      ctx.beginPath()
-      ctx.arc(x - 52 + l * 44, y + 48, 15, 0, Math.PI * 2)
-      ctx.fillStyle = l < lives ? c.color : 'rgba(255,255,255,0.12)'
+      heartPath(ctx, x - 44 + l * 56, y + 54, 22)
+      ctx.fillStyle = l < lives ? HEART : 'rgba(255,255,255,0.12)'
       ctx.fill()
     }
   })

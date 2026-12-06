@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { fx } from '../fx'
 import { CAST, ME } from '../trapdoor/round'
 import { RISE_AT, useDuel } from './duel'
-import { COVER_Z, PLATFORM_R, STAND_Z, slotX } from './layout'
+import { COVER_Z, PLATFORM_R, PODIUM_H, STAND_Z, slotX, suspense } from './layout'
 import { emitCard } from './particles'
 
 /**
@@ -219,14 +219,15 @@ export function Platform() {
   const deck = useMemo(() => deckTexture([CAST[finalists[0]].color, CAST[finalists[1]].color]), [finalists])
   const pad = useMemo(() => padTexture(), [])
   const riserTex = useMemo(() => riserTexture(), [])
-  useFrame(({ clock }, dt) => {
+  useFrame((_, dt) => {
     const st = useDuel.getState()
     const dark = st.phase === 'stepping' || st.phase === 'checking'
-    const pulse = dark ? 0.5 + 0.5 * Math.sin(clock.elapsedTime * 3) : 1
+    // Sealed: the deck beats like a heart, quicker as the reveal comes.
+    const pulse = dark ? 0.3 + 0.7 * Math.pow(Math.abs(Math.sin(suspense.phase * Math.PI * 0.5)), 6) : 1
     ring.current?.color.setRGB(1.6 * pulse, 0.9 * pulse, 0.25 * pulse)
     line.current?.color.setRGB(0.25 + fx.flash, 0.9 * pulse + fx.flash, 1.1 * pulse + fx.flash)
     // The riser lights chase round the edge: slowly while they choose, fast once it's sealed.
-    riserTex.offset.x += dt * (dark ? 0.9 : st.champion !== null ? 0.5 : 0.12)
+    riserTex.offset.x += dt * (dark ? 0.6 + 1.6 * suspense.level : st.champion !== null ? 0.5 : 0.12)
     const k = dark ? 0.55 : 0.3 + 0.9 * fx.light
     riser.current?.color.setRGB(1.5 * k, 0.85 * k, 0.3 * k)
   })
@@ -373,8 +374,7 @@ function Tower({ x, z, seat }: { x: number; z: number; seat: number }) {
     let tint = own
     if (st.champion !== null) {
       // Every beam goes to the champion, in their colour, sweeping.
-      const cs = st.finalists[0] === st.champion ? 1 : -1
-      _to.set(0, 1.2, cs * STAND_Z)
+      _to.set(0, PODIUM_H + 1.3, 0)
       tint = champColor.set(CAST[st.champion].color)
       want = 1.5
       sway = 1.6
@@ -382,8 +382,10 @@ function Tower({ x, z, seat }: { x: number; z: number; seat: number }) {
       // A row nobody can place stays unlit (darkness = encrypted).
       want = seat === ME ? 0.32 : 0.1
     } else if (st.phase === 'stepping' || st.phase === 'checking') {
-      want = 0.06
-      sway = 0.1
+      // Searchlights rake along the covers of their row: somebody is behind one of them.
+      want = 0.3 + 0.25 * suspense.level
+      sway = 0
+      _to.set(Math.sin(suspense.phase * 0.55 + phase0) * 2.0, 0.7, side * COVER_Z)
     } else if (st.phase === 'reveal') {
       const k = now() - st.revealAt
       want = k >= RISE_AT ? 1.3 : 0.06
@@ -476,7 +478,7 @@ export function SetFill({ host }: { host: [number, number, number] }) {
 
 // ---- confetti -------------------------------------------------------------------------------
 const _at = new THREE.Vector3()
-const CONFETTI_S = 9
+const CONFETTI_S = 16
 const PALETTE = ['#ffffff', '#ffd34d']
 
 /** The champion's colour comes down from the roof. */
@@ -500,13 +502,12 @@ export function Celebration() {
     if (age > CONFETTI_S) return
     // A burst, then a steady fall that thins out.
     c.owed += Math.min(dtRaw, 0.05) * 46 * (1 - (age / CONFETTI_S) * 0.6)
-    const cs = st.finalists[0] === st.champion ? 1 : -1
     while (c.owed >= 1) {
       c.owed -= 1
       const a = Math.random() * 6.28
       const r = Math.sqrt(Math.random()) * 3.0
-      // Centred on the champion's row.
-      _at.set(Math.cos(a) * r, 5.5 + Math.random() * 2.5, cs * 2.6 + Math.sin(a) * r)
+      // Over the podium at centre stage.
+      _at.set(Math.cos(a) * r, 6 + Math.random() * 2.5, Math.sin(a) * r)
       const pickOwn = Math.random() < 0.6
       emitCard(_at, pickOwn ? CAST[st.champion].color : PALETTE[Math.floor(Math.random() * PALETTE.length)], 0.012)
     }

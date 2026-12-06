@@ -94,7 +94,11 @@ export function dressJersey(mesh: THREE.SkinnedMesh, mat: THREE.MeshPhysicalMate
     uPrint: { value: top ? printSheet(id) : null },
     uInk: { value: ink },
     uFold: { value: top ? 1 : 0.8 },
+    // Paint that has hit them (Game 3): how many stains, and whose colour.
+    uPaint: { value: new THREE.Color('#ffffff') },
+    uStains: { value: 0 },
   }
+  if (top) mat.userData.paint = { color: uniforms.uPaint.value, stains: uniforms.uStains }
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
@@ -108,6 +112,25 @@ varying vec3 vChest;
 uniform sampler2D uPrint;
 uniform vec3 uInk;
 uniform float uFold;
+uniform vec3 uPaint;
+uniform float uStains;
+float gPaint = 0.0;
+// A burst of paint on the cloth: a spiky body, and runs trailing down from it.
+float paintBlot(vec2 p, vec2 c, float R, float seed) {
+  vec2 d = p - c;
+  float a = atan(d.y, d.x);
+  float edge = R * (0.64 + 0.2 * sin(a * 7.0 + seed) + 0.16 * sin(a * 13.0 + seed * 2.3));
+  float body = 1.0 - smoothstep(edge * 0.88, edge, length(d));
+  float run = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float x = c.x + (fi - 1.0) * R * 0.42 + sin(seed + fi) * R * 0.12;
+    float len = R * (1.1 + 1.1 * fract(sin(seed * 3.1 + fi * 7.7) * 43.0));
+    float w = R * 0.085;
+    run = max(run, (1.0 - smoothstep(w * 0.6, w, abs(p.x - x))) * step(c.y - len, p.y) * step(p.y, c.y));
+  }
+  return max(body, run);
+}
 float clothHeight(vec3 c) {
   // Drape: long folds that run mostly down the body, pulled sideways towards the waist.
   float low = 0.45 + 0.55 * (1.0 - smoothstep(-0.28, 0.05, c.y));
@@ -136,10 +159,21 @@ ${
   float onB = step(vChest.z, 0.0) * step(abs(k.x - 0.5), 0.5) * step(abs(k.y - 0.5), 0.5) * step(abs(vChest.x), 0.19);
   float inkA = onF * texture2D(uPrint, vec2(f.x * 0.5, f.y)).a + onB * texture2D(uPrint, vec2(0.5 + k.x * 0.5, k.y)).a;
   diffuseColor.rgb = mix(diffuseColor.rgb, uInk, clamp(inkA, 0.0, 1.0) * 0.92);
+  // Paint from the duel: on the torso, front and back (it soaks through), over the print.
+  if (uStains > 0.5) {
+    float m = paintBlot(vChest.xy, vec2(0.04, 0.07), 0.125, 1.0);
+    if (uStains > 1.5) m = max(m, paintBlot(vChest.xy, vec2(-0.08, -0.06), 0.105, 4.0));
+    if (uStains > 2.5) m = max(m, paintBlot(vChest.xy, vec2(0.07, -0.18), 0.1, 7.0));
+    if (uStains > 3.5) m = max(m, paintBlot(vChest.xy, vec2(-0.02, 0.16), 0.085, 9.0));
+    gPaint = m * step(abs(vChest.x), 0.21);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uPaint, gPaint * 0.96);
+  }
 }`
     : ''
 }`,
       )
+      // Wet paint catches the light a little, so a hit still reads when the set goes dark.
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uPaint * gPaint * 0.35;')
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>

@@ -707,18 +707,19 @@
 }
 .lives {
   display: inline-flex;
-  gap: 4px;
+  gap: 3px;
   vertical-align: middle;
 }
+/* Lives are hearts: big, red, and gone grey when lost. */
 .lives i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
+  font-style: normal;
+  font-size: 22px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.16);
 }
 .lives i.on {
-  background: var(--seat, #fff);
-  box-shadow: 0 0 8px var(--seat, #fff);
+  color: #ff3d5a;
+  text-shadow: 0 0 10px rgba(255, 61, 90, 0.75);
 }
 /* Game 3 (first version): hide stepper and odd/even call buttons. */
 .stepper {
@@ -1249,5 +1250,126 @@
   }
   .title-card .tc-big {
     font-size: 60px;
+  }
+}
+
+/* ---- end credits: the room's transactions ---- */
+.credits {
+  position: absolute;
+  top: 78px;
+  right: 20px;
+  width: min(360px, 30vw);
+  max-height: min(56vh, 520px);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 6px 10px 16px;
+  border-radius: 14px;
+  background: rgba(8, 10, 18, 0.78);
+  border: 1px solid rgba(255, 197, 58, 0.35);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #dfe5f2;
+  font-size: 13px;
+  pointer-events: auto;
+  animation: credits-in 0.8s 3s both;
+  z-index: 5;
+}
+@keyframes credits-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+.credits-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-right: 10px;
+  margin-bottom: 8px;
+}
+.credits-head b {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffc53a;
+}
+.credits-head span {
+  font-size: 12px;
+  color: #9aa5ba;
+  white-space: nowrap;
+}
+.credits-roll {
+  overflow-y: auto;
+  padding-right: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.credits-note {
+  margin: 0 0 10px;
+  line-height: 1.45;
+  color: #b4bdcf;
+}
+.credits ol,
+.credits ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.credits li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.credits-n {
+  flex: none;
+  width: 22px;
+  color: #6f7a90;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.credits-what {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.credits-what em {
+  display: block;
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7f8aa1;
+}
+.credits a {
+  flex: none;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+  color: #6fd3ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 4px 0;
+}
+.credits a:hover,
+.credits a:focus-visible {
+  color: #fff;
+}
+.credits-sub {
+  margin: 14px 0 2px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffc53a;
+}
+@media (max-width: 820px) {
+  .credits {
+    top: 64px;
+    right: 10px;
+    left: 10px;
+    width: auto;
+    max-height: 30vh;
   }
 }
