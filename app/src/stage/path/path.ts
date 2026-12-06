@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { ME } from '../trapdoor/round'
 import type { ChainStep } from '../trapdoor/round'
 import { useShow } from '../show'
-import { CHOOSE_S as CHOOSE_DEFAULT, canStillSend, onlineClock } from '../clock'
+import { CHOOSE_S as CHOOSE_DEFAULT, TIME_UP, canStillSend, isLate, onlineClock } from '../clock'
 
 /**
  * Game 2 director, simulated (D35). Every phase mirrors the planned chain flow:
@@ -497,7 +497,7 @@ export const usePath = create<PathState>((set, get) => {
         set({ sending: true, netError: null, myStep: col })
         pathHooks.step!(col)
           .then(() => get().netStepped(ME))
-          .catch((e: Error) => set({ sending: false, netError: get().phase === 'choosing' && get().round === st.round ? e.message : null }))
+          .catch((e: Error) => set({ sending: false, netError: get().phase === 'choosing' && get().round === st.round ? (isLate(e) ? TIME_UP : e.message) : null }))
         return
       }
       const locked = [...st.locked]
