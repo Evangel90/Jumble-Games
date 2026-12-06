@@ -30,7 +30,7 @@ const direct = params.has('practice') || params.has('game')
 export default function App() {
   const view = params.get('view')
   const [screen, setScreen] = useState<'title' | 'practice' | 'online'>(direct ? 'practice' : 'title')
-  const live = useNet((s) => s.mode === 'online' && !!s.room && s.room.stage >= 1 && s.room.stage <= 3)
+  const live = useNet((s) => s.mode === 'online' && s.seat >= 0 && !!s.room && s.room.stage >= 1 && s.room.stage <= 3)
   const game = useShow((s) => s.game)
   const carried = useShow((s) => s.carriedOver)
   // The host started (or we re-attached to a running room): put its current game on screen.

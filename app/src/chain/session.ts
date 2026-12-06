@@ -56,7 +56,7 @@ interface SessionState {
   signOut: () => void
   refresh: () => Promise<void>
   fund: (eth?: string) => Promise<void>
-  sweep: () => Promise<void>
+  sweep: (to?: Address) => Promise<bigint>
 }
 
 let account: PrivateKeyAccount | null = null
@@ -66,11 +66,11 @@ let ownerClient: WalletClient | null = null
 const ethereum = () => (window as unknown as { ethereum?: EIP1193Provider }).ethereum
 
 export function burnerAccount() {
-  if (!account) throw new Error('No session key yet')
+  if (!account) throw new Error('No game wallet yet')
   return account
 }
 export function burnerWallet() {
-  if (!burnerClient) throw new Error('No session key yet')
+  if (!burnerClient) throw new Error('No game wallet yet')
   return burnerClient
 }
 
@@ -227,25 +227,40 @@ export const useSession = create<SessionState>((set, get) => ({
     }
   },
 
-  /** Send what's left on the burner back to MetaMask. */
-  async sweep() {
+  /**
+   * Empty the game wallet: everything it holds, less the fee for this one transfer, goes to
+   * `to` (your MetaMask address when you signed in with it). Returns what was sent, in wei.
+   */
+  async sweep(to) {
     const { owner, burner } = get()
-    if (!owner || !burner || !burnerClient || !account) return
-    const bal = await publicClient.getBalance({ address: burner })
-    const fees = await publicClient.estimateFeesPerGas()
-    const cost = 21000n * (fees.maxFeePerGas ?? 0n) * 2n
-    if (bal <= cost) return
-    const hash = await burnerClient.sendTransaction({
-      account,
-      chain: CHAIN,
-      to: owner,
-      value: bal - cost,
-      gas: 21000n,
-      maxFeePerGas: (fees.maxFeePerGas ?? 0n) * 2n,
-      maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
-    })
-    await publicClient.waitForTransactionReceipt({ hash })
-    await get().refresh()
+    const dest = to ?? owner
+    if (!dest || !burner || !burnerClient || !account) return 0n
+    try {
+      set({ error: null })
+      const bal = await publicClient.getBalance({ address: burner })
+      const fees = await publicClient.estimateFeesPerGas()
+      const maxFee = (fees.maxFeePerGas ?? 0n) * 2n
+      const cost = 21000n * maxFee
+      if (bal <= cost) {
+        set({ error: 'There is too little left in the game wallet to cover the fee for sending it.' })
+        return 0n
+      }
+      const hash = await burnerClient.sendTransaction({
+        account,
+        chain: CHAIN,
+        to: dest,
+        value: bal - cost,
+        gas: 21000n,
+        maxFeePerGas: maxFee,
+        maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
+      })
+      await publicClient.waitForTransactionReceipt({ hash })
+      await get().refresh()
+      return bal - cost
+    } catch (e) {
+      set({ error: friendly(e) })
+      return 0n
+    }
   },
 }))
 
@@ -254,7 +269,7 @@ export const ethText = (wei: bigint) => Number(formatEther(wei)).toFixed(4)
 export function friendly(e: unknown): string {
   const err = e as { shortMessage?: string; message?: string; code?: number; name?: string }
   if (err?.code === 4001 || /rejected|denied/i.test(err?.message ?? '')) return 'You cancelled the request in your wallet.'
-  if (/insufficient funds/i.test(err?.message ?? '')) return 'Your game key is out of Sepolia ETH. Top it up from MetaMask.'
+  if (/insufficient funds/i.test(err?.message ?? '')) return 'Your game wallet is out of Sepolia ETH. Top it up and try again.'
   return err?.shortMessage ?? err?.message ?? String(e)
 }
 

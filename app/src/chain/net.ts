@@ -79,6 +79,9 @@ async function readRoom(id: bigint): Promise<RoomInfo> {
   return { host: r[0], stage: Number(r[1]), stageStarted: r[2], alive: Number(r[3]), botMask: Number(r[4]), deadline: Number(r[5]), players: [...r[6]] }
 }
 
+/** Your seat as the room's own player list has it (−1: not seated). */
+const seatIn = (room: RoomInfo, who: Address) => room.players.findIndex((p) => p.toLowerCase() === who.toLowerCase())
+
 async function seatOf(id: bigint, who: Address) {
   const r = (await publicClient.readContract({ address: ADDR.tournament, abi: tournamentAbi as Abi, functionName: 'seatOf', args: [id, who] })) as readonly [boolean, number]
   return r[0] ? Number(r[1]) : -1
@@ -97,21 +100,41 @@ function roomFromReceipt(logs: readonly { data: Hex; topics: readonly Hex[]; add
   throw new Error('Room id not found in the receipt')
 }
 
-/** Where to start reading a room's events: the block it was created in. */
+const startKey = (id: bigint) => `jumble.room.start.${id}`
+function rememberStart(id: bigint, block: bigint) {
+  try {
+    localStorage.setItem(startKey(id), block.toString())
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Where to start reading a room's events: the block it was created in. Public nodes drop old
+ * logs, so look back from the head in short spans (newest first) and stop at the first refusal.
+ */
 async function roomStartBlock(id: bigint) {
   try {
-    const logs = await publicClient.getContractEvents({
-      address: ADDR.tournament,
-      abi: tournamentAbi as Abi,
-      eventName: 'RoomCreated',
-      args: { roomId: id },
-      fromBlock: DEPLOY_BLOCK,
-    })
-    if (logs[0]?.blockNumber) return logs[0].blockNumber
+    const saved = localStorage.getItem(startKey(id))
+    if (saved) return BigInt(saved)
   } catch {
-    /* fall through */
+    /* ignore */
   }
-  return (await publicClient.getBlockNumber()) - 50n
+  const head = await publicClient.getBlockNumber()
+  const SPAN = 2000n
+  try {
+    for (let to = head, i = 0; i < 12 && to >= DEPLOY_BLOCK; i++, to -= SPAN) {
+      const from = to - SPAN + 1n > DEPLOY_BLOCK ? to - SPAN + 1n : DEPLOY_BLOCK
+      const logs = await publicClient.getContractEvents({ address: ADDR.tournament, abi: tournamentAbi as Abi, eventName: 'RoomCreated', args: { roomId: id }, fromBlock: from, toBlock: to })
+      if (logs[0]?.blockNumber) {
+        rememberStart(id, logs[0].blockNumber)
+        return logs[0].blockNumber
+      }
+    }
+  } catch {
+    /* pruned or rate-limited: fall through */
+  }
+  return head - 50n
 }
 
 export const useNet = create<NetState>((set, get) => {
@@ -128,8 +151,15 @@ export const useNet = create<NetState>((set, get) => {
 
   async function begin(id: bigint, practice: boolean) {
     const me = burnerAccount().address
-    const seat = await seatOf(id, me)
-    const room = await readRoom(id)
+    // Straight after joining, a node that is a block behind can still say "not seated": ask again
+    // rather than start the show as the wrong player.
+    let room = await readRoom(id)
+    let seat = Math.max(await seatOf(id, me), seatIn(room, me))
+    for (let i = 0; i < 6 && seat < 0; i++) {
+      await new Promise((r) => setTimeout(r, 1500))
+      room = await readRoom(id)
+      seat = Math.max(await seatOf(id, me), seatIn(room, me))
+    }
     set({ roomId: id, seat, room, practice, mode: 'online' })
     try {
       localStorage.setItem(ROOM_KEY, id.toString())
@@ -167,12 +197,16 @@ export const useNet = create<NetState>((set, get) => {
     createRoom: () =>
       wrap('Creating the room…', async () => {
         const rc = await send({ address: ADDR.tournament, abi: tournamentAbi, functionName: 'createRoom' })
-        await begin(roomFromReceipt(rc.logs), false)
+        const id = roomFromReceipt(rc.logs)
+        rememberStart(id, rc.blockNumber)
+        await begin(id, false)
       }),
     createPractice: (stage) =>
       wrap('Setting up your practice room on Sepolia…', async () => {
         const rc = await send({ address: ADDR.tournament, abi: tournamentAbi, functionName: 'createPracticeRoom', args: [stage] })
-        await begin(roomFromReceipt(rc.logs), true)
+        const id = roomFromReceipt(rc.logs)
+        rememberStart(id, rc.blockNumber)
+        await begin(id, true)
       }),
     joinRoom: (id) =>
       wrap('Taking a seat…', async () => {
@@ -213,7 +247,10 @@ export const useNet = create<NetState>((set, get) => {
       const id = get().roomId
       if (id === null) return
       try {
-        set({ room: await readRoom(id) })
+        const room = await readRoom(id)
+        // Seats never change hands, so once the room lists you, that is your seat.
+        const mine = seatIn(room, burnerAccount().address)
+        set(mine >= 0 ? { room, seat: mine } : { room })
       } catch {
         /* keep */
       }
@@ -257,7 +294,8 @@ function startChores() {
 
 async function chore() {
   const st = useNet.getState()
-  if (working || st.roomId === null || !st.room) return
+  // Only a seated player's browser does the room's chores (a visitor's wallet may be empty).
+  if (working || st.roomId === null || !st.room || st.seat < 0) return
   const id = st.roomId
   const game = GAMES.find((g) => g.stage === st.room!.stage)
   if (!game) return
@@ -321,3 +359,8 @@ useSession.subscribe((s, prev) => {
 }
 
 if (import.meta.env.DEV) (window as unknown as { __net: typeof useNet }).__net = useNet
+
+// Dev only: this module holds the live room (poller, chores, seat). Hot-swapping it, or anything
+// it depends on, under a running game leaves the page half-connected, so reload instead: the
+// reload re-attaches to the room by itself.
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload())

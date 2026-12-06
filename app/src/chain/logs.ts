@@ -42,9 +42,13 @@ function decode(log: Log): RoomEvent | null {
 }
 
 const MAX_RANGE = 2000n
+/** How many of the newest blocks are read again on the next poll. */
+const RESCAN = 3n
 
 export class RoomPoller {
   private from: bigint
+  /** The room's first block: never read before it. */
+  private floor: bigint
   private timer = 0
   private stopped = false
   private seen = new Set<string>()
@@ -55,6 +59,7 @@ export class RoomPoller {
   constructor(roomId: bigint, fromBlock: bigint, onBatch: (txGroups: RoomEvent[][]) => void, intervalMs = 2500) {
     this.roomId = roomId
     this.from = fromBlock
+    this.floor = fromBlock
     this.onBatch = onBatch
     this.intervalMs = intervalMs
   }
@@ -108,6 +113,10 @@ export class RoomPoller {
         }
         this.from = to + 1n
       }
+      // The public RPC is several nodes behind one address, and one that is a block or two behind
+      // answers with no logs rather than an error. Read the newest blocks again next time (events
+      // already seen are skipped), so a reveal is never missed that way.
+      if (this.from > head) this.from = head > RESCAN + this.floor ? head - RESCAN : this.floor
     } catch (e) {
       console.warn('poll failed, retrying', e)
     }

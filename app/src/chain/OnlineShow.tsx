@@ -12,6 +12,8 @@ const seatsOf = (mask: number) => Array.from({ length: 8 }, (_, s) => s).filter(
 export function attachShow() {
   const { room, seat } = useNet.getState()
   if (!room) return
+  // Not seated in this room: there is nobody here for this browser to play.
+  if (seat < 0) return
   setMe(seat < 0 ? 0 : seat)
   const alive = seatsOf(room.alive)
   const game = Math.min(3, Math.max(1, room.stage)) as GameNo

@@ -12,6 +12,7 @@ import { FrontScene, useFront } from '../front/FrontScene'
 import { BIOS } from '../front/bios'
 import { HowTo } from '../front/HowTo'
 import { cleanNick, useProfile } from '../front/profile'
+import { isAddress, type Address } from 'viem'
 import './lobby.css'
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
@@ -251,6 +252,7 @@ function Online({ onBack }: { onBack: () => void }) {
   const s = useSession()
   const net = useNet()
   const [joinId, setJoinId] = useState('')
+  const [emptying, setEmptying] = useState(false)
   const wanted = savedRoom()
 
   // Start the FHE key download as soon as there's a session.
@@ -280,10 +282,10 @@ function Online({ onBack }: { onBack: () => void }) {
           </button>
           <span className="kicker">Play online · Sepolia</span>
         </div>
-        <h3>Your game key</h3>
+        <h3>Your game wallet</h3>
         <p>
-          MetaMask signs one message (no transaction) to create a <b>session key</b> for the show. It signs your moves silently, so
-          there are no pop-ups mid-game, and the same wallet always gets the same key back.
+          MetaMask signs one message (no transaction) to create a <b>game wallet</b> for the show. It signs your moves silently, so
+          there are no pop-ups mid-game, and the same MetaMask account always gets the same game wallet back.
         </p>
         <div className="lobby-row">
           <button className="menu-btn primary" disabled={s.status === 'connecting'} onClick={() => void s.connect()}>
@@ -315,7 +317,7 @@ function Online({ onBack }: { onBack: () => void }) {
       </div>
       <div className="lobby-key">
         <span>
-          Game key <code>{short(s.burner!)}</code> · <b>{ethText(s.balance)} ETH</b>
+          Game wallet <code>{short(s.burner!)}</code> · <b>{ethText(s.balance)} ETH</b>
         </span>
         <span className="lobby-key-actions">
           {s.guest ? (
@@ -335,20 +337,24 @@ function Online({ onBack }: { onBack: () => void }) {
             disabled={!!net.busy}
             title="Choose MetaMask or guest again"
             onClick={() => {
-              // A seat belongs to its key: changing key means stepping out of the room first.
+              // A seat belongs to its game wallet: changing wallet means stepping out of the room first.
               if (net.roomId !== null) net.leave()
               s.signOut()
             }}
           >
-            Switch key
+            Switch wallet
+          </button>
+          <button className="chip-btn" disabled={!!net.busy || s.balance === 0n} onClick={() => setEmptying(!emptying)}>
+            Empty wallet
           </button>
         </span>
       </div>
+      {emptying && <EmptyWallet onDone={() => setEmptying(false)} />}
       {low && (
         <div className="lobby-warn">
           {s.guest
-            ? 'This guest key has no Sepolia ETH yet, so the rooms below are locked. Copy the address, send it a little Sepolia ETH (e.g. from a faucet), then press Refresh. Or press Switch key to use MetaMask instead.'
-            : 'Top up your game key with a little Sepolia ETH for gas. The rooms below unlock once it arrives.'}
+            ? 'This guest game wallet has no Sepolia ETH yet, so the rooms below are locked. Copy the address, send it a little Sepolia ETH (e.g. from a faucet), then press Refresh. Or press Switch wallet to use MetaMask instead.'
+            : 'Top up your game wallet with a little Sepolia ETH for gas. The rooms below unlock once it arrives.'}
         </div>
       )}
 
@@ -394,17 +400,67 @@ function Online({ onBack }: { onBack: () => void }) {
   )
 }
 
-/** Guests have no wallet to recover their key from: give them a link that does. */
+/** Send everything in the game wallet out: back to MetaMask, or (guests) to an address they give. */
+function EmptyWallet({ onDone }: { onDone: () => void }) {
+  const s = useSession()
+  const inRoom = useNet((n) => n.roomId !== null)
+  const [to, setTo] = useState('')
+  const [state, setState] = useState<'ask' | 'sending' | 'sent'>('ask')
+  const [sent, setSent] = useState(0n)
+  const dest = s.owner ?? (isAddress(to.trim()) ? (to.trim() as Address) : null)
+  return (
+    <div className="lobby-warn">
+      {state === 'sent' ? (
+        <>
+          Sent {ethText(sent)} ETH. Your game wallet is now empty.{' '}
+          <button className="chip-btn" onClick={onDone}>
+            Close
+          </button>
+        </>
+      ) : (
+        <>
+          <div>
+            {s.owner
+              ? `Send all ${ethText(s.balance)} ETH in the game wallet back to your MetaMask account ${short(s.owner)}?`
+              : `Send all ${ethText(s.balance)} ETH in the game wallet to this Sepolia address:`}{' '}
+            A small network fee comes out of it.{inRoom ? ' You are in a room: with an empty game wallet you cannot make any more moves.' : ''}
+          </div>
+          <div className="lobby-row">
+            {!s.owner && <input placeholder="0x… address to receive it" value={to} onChange={(e) => setTo(e.target.value)} spellCheck={false} />}
+            <button
+              className="chip-btn big"
+              disabled={!dest || state === 'sending'}
+              onClick={async () => {
+                setState('sending')
+                const amount = await s.sweep(dest!)
+                setSent(amount)
+                setState(amount > 0n ? 'sent' : 'ask')
+              }}
+            >
+              {state === 'sending' ? 'Sending…' : 'Empty wallet'}
+            </button>
+            <button className="chip-btn" disabled={state === 'sending'} onClick={onDone}>
+              Cancel
+            </button>
+          </div>
+          {s.error && <div className="lobby-error">{s.error}</div>}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Guests have no wallet to recover their game wallet from: give them a link that does. */
 function GuestRecovery({ recovered }: { recovered: boolean }) {
   const [copied, setCopied] = useState(false)
   const link = recoveryLink()
   if (!link) return null
   return (
     <details className="lobby-more recovery" open={recovered}>
-      <summary>{recovered ? 'Guest key restored from your recovery link ✓' : 'Save a recovery link for this guest key'}</summary>
+      <summary>{recovered ? 'Guest game wallet restored from your recovery link ✓' : 'Save a recovery link for this guest game wallet'}</summary>
       <p className="fine">
-        Open it in any browser to get this exact game key (and your seat) back, e.g. after clearing your browser or on another
-        device. <b>Anyone with the link controls this key and its ETH</b>, so keep it private.
+        Open it in any browser to get this exact game wallet (and your seat) back, e.g. after clearing your browser or on another
+        device. <b>Anyone with the link controls this game wallet and its ETH</b>, so keep it private.
       </p>
       <div className="lobby-row">
         <button

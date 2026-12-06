@@ -14,8 +14,8 @@ export function TabGate() {
         <h3 className="gate-title">{state === 'taken' ? 'You moved to another tab' : 'Your game is open in another tab'}</h3>
         <p className="fine">
           {state === 'taken'
-            ? 'This game key is now playing in a different tab, so this one has stopped to keep your moves from clashing.'
-            : 'Only one tab can play with this game key at a time, so your moves never clash.'}
+            ? 'This game wallet is now playing in a different tab, so this one has stopped to keep your moves from clashing.'
+            : 'Only one tab can play with this game wallet at a time, so your moves never clash.'}
           {room !== null && ` Room #${String(room)}.`}
         </p>
         <button className="menu-btn primary" onClick={() => void takeOver()}>
