@@ -19,6 +19,7 @@ import { OnAir } from '../OnAir'
 import { Host } from '../trapdoor/Cast'
 import { CAST, HOST_ID, ME } from '../trapdoor/round'
 import '../stage.css'
+import { Celebration, SetFill } from './DuelDressing'
 import { DuelHud } from './DuelHud'
 import { DuelSet, Finalists, faceAt, sideOf } from './DuelSet'
 import { DuelShow } from './DuelShow'
@@ -128,14 +129,15 @@ function DuelCamera() {
       case 'results':
         if (st.champion !== null && fx.t < 2.6) crowdShot(shot, Math.PI * 0.85, t)
         else if (st.champion !== null) {
-          // The champion, medium, with a very slow arc towards their front.
+          // The champion from the front, over their own barricade, with a very slow arc towards
+          // centre. High enough to clear the cover, so nothing stands between them and the lens.
           shot.cut = true
           const cs = sideOf(st.champion)
           const f = faceAt(cs)
-          const a = 1.4 - 0.55 * dolly(fx.t - 2.6, 14)
+          const a = 0.75 - 0.5 * dolly(fx.t - 2.6, 14)
           shot.key = 'champion'
-          shot.pos.set(Math.sin(a) * 2.9, 1.9, f.z - cs * Math.cos(a) * 2.9)
-          shot.at.set(f.x, 1.3, f.z)
+          shot.pos.set(Math.sin(a) * 2.7, 2.55, f.z - cs * Math.cos(a) * 3.7)
+          shot.at.set(f.x, 1.22, f.z)
           shot.smooth = 1.2
         } else side()
         break
@@ -289,6 +291,8 @@ export function DuelStage() {
         <DuelCamera />
         <Dome led={drawDuel} />
         <DuelSet />
+        <SetFill host={DUEL_HOST_AT} />
+        <Celebration />
         <Suspense fallback={null}>
           <Finalists />
           <Host position={DUEL_HOST_AT} yaw={DUEL_HOST_YAW} phaseSource="duel" />

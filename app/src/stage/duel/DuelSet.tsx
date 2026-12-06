@@ -7,7 +7,10 @@ import { useCharacter, type ClipId } from '../../scene/characters/useCharacter'
 import { drawGlyph } from '../../scene/jumbler/seats'
 import { flash, fx } from '../fx'
 import { CAST, ME } from '../trapdoor/round'
+import { Platform, Towers } from './DuelDressing'
 import { FIRE_AT, IMPACT_AT, RISE_AT, START_LIVES, livesShown, opponentOf, standing, useDuel, type Verdict } from './duel'
+import { COVER_Z, GAP, STAND_Z, slotX } from './layout'
+import { Particles, emitDrops, emitPuff, softDisc } from './particles'
 
 /**
  * The final's set (D41): two rows of three barricades facing each other across the platform.
@@ -18,18 +21,14 @@ import { FIRE_AT, IMPACT_AT, RISE_AT, START_LIVES, livesShown, opponentOf, stand
  * not information), and once they seal they drop out of sight. Your own finalist goes where
  * you send them.
  */
-export const GAP = 1.5
-/** Covers stand a full arm-and-blaster's length in front of the finalists. */
-export const COVER_Z = 2.15
-export const STAND_Z = 3.25
+export { COVER_Z, GAP, STAND_Z, slotX }
 const COVER_W = 1.2
 const COVER_H = 1.25
-const COVER_D = 0.22
+const COVER_D = 0.2
 const MUZZLE_Y = 1.4
 const MUZZLE_FWD = 0.62
 
 export const sideOf = (seat: number) => (useDuel.getState().finalists[0] === seat ? 1 : -1)
-export const slotX = (slot: number) => (slot - 1) * GAP
 /** Faces of the finalists standing at the middle of their row, for the camera. */
 export const faceAt = (s: number) => new THREE.Vector3(0, 1.58, s * STAND_Z)
 
@@ -41,55 +40,228 @@ const rnd = (a: number, b = 0, c = 0) => {
   return x - Math.floor(x)
 }
 
-function canvasTex(w: number, h: number) {
+function canvasTex(w: number, h: number, srgb = true) {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
   const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
   return { canvas, ctx: canvas.getContext('2d')!, tex }
 }
 
-// ---- the platform -------------------------------------------------------------------------
-function Platform() {
-  const ring = useRef<THREE.MeshBasicMaterial>(null)
-  const line = useRef<THREE.MeshBasicMaterial>(null)
-  useFrame(({ clock }) => {
-    const st = useDuel.getState()
-    const dark = st.phase === 'stepping' || st.phase === 'checking'
-    const pulse = dark ? 0.5 + 0.5 * Math.sin(clock.elapsedTime * 3) : 1
-    ring.current?.color.setRGB(1.6 * pulse, 0.9 * pulse, 0.25 * pulse)
-    line.current?.color.setRGB(0.25 + fx.flash, 0.9 * pulse + fx.flash, 1.1 * pulse + fx.flash)
-  })
-  return (
-    <group>
-      <mesh position={[0, -0.16, 0]} receiveShadow>
-        <cylinderGeometry args={[4.3, 4.6, 0.32, 64]} />
-        <meshStandardMaterial color="#0d0f16" metalness={0.7} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.002, 0]} rotation-x={-Math.PI / 2} receiveShadow>
-        <circleGeometry args={[4.25, 64]} />
-        <meshStandardMaterial color="#151822" metalness={0.6} roughness={0.28} />
-      </mesh>
-      <mesh position={[0, 0.004, 0]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[4.2, 4.3, 96]} />
-        <meshBasicMaterial ref={ring} color="#ffb020" toneMapped={false} />
-      </mesh>
-      {/* No man's land: the line the paint crosses. */}
-      <mesh position={[0, 0.006, 0]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[7.6, 0.06]} />
-        <meshBasicMaterial ref={line} color="#38e1ff" toneMapped={false} />
-      </mesh>
-      {/* The arena floor around the stage. */}
-      <mesh position={[0, -0.6, 0]} rotation-x={-Math.PI / 2} receiveShadow>
-        <circleGeometry args={[17.2, 64]} />
-        <meshStandardMaterial color="#0b0d13" metalness={0.6} roughness={0.32} />
-      </mesh>
-    </group>
-  )
+// ---- paint textures -------------------------------------------------------------------------
+const SPLAT_KINDS = 4
+const splatCache: THREE.Texture[] = []
+const dripCache: THREE.Texture[] = []
+/** A burst of paint: a body, arms thrown outwards, and flecks beyond them. White; the material tints it. */
+function splatTexture(kind: number) {
+  if (splatCache[kind]) return splatCache[kind]
+  const { ctx, tex } = canvasTex(256, 256)
+  const r = (k: number) => rnd(kind + 1, k, 7)
+  ctx.fillStyle = '#fff'
+  const dot = (x: number, y: number, rad: number) => {
+    ctx.beginPath()
+    ctx.arc(x, y, rad, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  dot(128, 128, 54)
+  const arms = 9 + Math.floor(r(1) * 5)
+  for (let a = 0; a < arms; a++) {
+    const ang = (a / arms) * Math.PI * 2 + (r(10 + a) - 0.5) * 0.5
+    const len = 22 + r(30 + a) * 48
+    for (let s = 0; s <= 7; s++) {
+      const d = 40 + (len * s) / 7
+      dot(128 + Math.cos(ang) * d, 128 + Math.sin(ang) * d, 17 * (1 - s / 8.5) + 1.5)
+    }
+    // A fleck thrown clear of the arm.
+    if (r(50 + a) > 0.35) {
+      const d = 70 + len + r(70 + a) * 16
+      dot(128 + Math.cos(ang) * Math.min(d, 120), 128 + Math.sin(ang) * Math.min(d, 120), 2.5 + r(90 + a) * 5)
+    }
+  }
+  tex.needsUpdate = true
+  return (splatCache[kind] = tex)
+}
+/** Runs of paint from the bottom of a splat. The plane is revealed from the top as they grow. */
+function dripTexture(kind: number) {
+  if (dripCache[kind]) return dripCache[kind]
+  const { ctx, tex } = canvasTex(128, 256)
+  const r = (k: number) => rnd(kind + 1, k, 13)
+  ctx.fillStyle = '#fff'
+  const n = 3 + Math.floor(r(1) * 3)
+  for (let i = 0; i < n; i++) {
+    const x = 18 + ((i + 0.2 + r(10 + i) * 0.6) / n) * 92
+    const len = 50 + r(20 + i) * 180
+    const w = 5 + r(30 + i) * 6
+    ctx.beginPath()
+    ctx.moveTo(x - w * 1.6, 0)
+    ctx.quadraticCurveTo(x - w, 26, x - w * 0.55, 46)
+    ctx.lineTo(x - w * 0.5, len)
+    ctx.arc(x, len, w * 0.5, Math.PI, 0, true)
+    ctx.lineTo(x + w * 0.55, 46)
+    ctx.quadraticCurveTo(x + w, 26, x + w * 1.6, 0)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(x, len + w * 0.35, w * 0.82, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  tex.needsUpdate = true
+  return (dripCache[kind] = tex)
 }
 
 // ---- covers -------------------------------------------------------------------------------
+const SLOT_NAME = ['LEFT', 'CENTRE', 'RIGHT']
+
+/** Painted armour plate: shared by every cover (front and back). */
+let plateTex: THREE.Texture | null = null
+function plateTexture() {
+  if (plateTex) return plateTex
+  const N = 512
+  const { ctx, tex } = canvasTex(N, N)
+  const g = ctx.createLinearGradient(0, 0, 0, N)
+  g.addColorStop(0, '#4a5264')
+  g.addColorStop(1, '#2c3240')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, N, N)
+  // Brushed steel.
+  for (let i = 0; i < 900; i++) {
+    ctx.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + Math.random() * 0.04})`
+    ctx.lineWidth = 1
+    const y = Math.random() * N
+    const x = Math.random() * N
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + 30 + Math.random() * 120, y)
+    ctx.stroke()
+  }
+  // A welded frame and two inset panels.
+  ctx.strokeStyle = '#161a23'
+  ctx.lineWidth = 14
+  ctx.strokeRect(16, 16, N - 32, N - 32)
+  ctx.lineWidth = 6
+  ctx.strokeRect(46, 46, N - 92, 190)
+  ctx.strokeRect(46, 258, N - 92, 120)
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)'
+  ctx.lineWidth = 2
+  ctx.strokeRect(50, 50, N - 92, 190)
+  ctx.strokeRect(50, 262, N - 92, 120)
+  // Hazard band along the bottom.
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(30, 398, N - 60, 74)
+  ctx.clip()
+  ctx.fillStyle = '#15181f'
+  ctx.fillRect(0, 380, N, 110)
+  ctx.strokeStyle = '#c99a1e'
+  ctx.lineWidth = 26
+  for (let x = -100; x < N + 100; x += 62) {
+    ctx.beginPath()
+    ctx.moveTo(x, 480)
+    ctx.lineTo(x + 84, 390)
+    ctx.stroke()
+  }
+  ctx.restore()
+  // Bolts.
+  for (const [x, y] of [
+    [34, 34],
+    [N - 34, 34],
+    [34, N - 34],
+    [N - 34, N - 34],
+    [N / 2, 30],
+    [N / 2, N - 30],
+    [30, 248],
+    [N - 30, 248],
+  ]) {
+    ctx.fillStyle = '#0e1016'
+    ctx.beginPath()
+    ctx.arc(x + 1.5, y + 2, 9, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#7f899c'
+    ctx.beginPath()
+    ctx.arc(x, y, 8, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#3a4150'
+    ctx.fillRect(x - 5, y - 1, 10, 2)
+  }
+  // Knocks and scratches from earlier duels.
+  for (let i = 0; i < 70; i++) {
+    ctx.strokeStyle = `rgba(210,218,232,${0.05 + Math.random() * 0.12})`
+    ctx.lineWidth = 1 + Math.random()
+    const x = Math.random() * N
+    const y = Math.random() * N
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + (Math.random() - 0.5) * 50, y + (Math.random() - 0.5) * 30)
+    ctx.stroke()
+  }
+  tex.needsUpdate = true
+  return (plateTex = tex)
+}
+
+/** What lights up on a cover: its name, stencilled, and two edge strips. White; the material tints it. */
+function signTexture(slot: number) {
+  const N = 512
+  const { ctx, tex } = canvasTex(N, N, false)
+  const draw = () => {
+    ctx.fillStyle = '#000'
+    ctx.fillRect(0, 0, N, N)
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(58, 62, 8, 158)
+    ctx.fillRect(N - 66, 62, 8, 158)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '700 132px "Barlow Condensed", "Arial Narrow", sans-serif'
+    // Fit the longest name inside the panel.
+    const w = ctx.measureText(SLOT_NAME[slot]).width
+    ctx.save()
+    ctx.translate(N / 2, 144)
+    ctx.scale(Math.min(1, 330 / w), 1)
+    ctx.fillText(SLOT_NAME[slot], 0, 0)
+    ctx.restore()
+    // Stencil bridges.
+    ctx.fillStyle = '#000'
+    ctx.fillRect(0, 140, N, 7)
+    // A row of status lamps in the lower panel.
+    ctx.fillStyle = '#fff'
+    for (let i = 0; i < 3; i++) ctx.fillRect(N / 2 - 78 + i * 60, 308, 36, 18)
+    tex.needsUpdate = true
+  }
+  draw()
+  // The show's font may still be on its way the first time this is drawn.
+  void document.fonts?.load('700 132px "Barlow Condensed"').then(draw)
+  return tex
+}
+
+let reticleTex: THREE.Texture | null = null
+function reticleTexture() {
+  if (reticleTex) return reticleTex
+  const { ctx, tex } = canvasTex(256, 256)
+  ctx.strokeStyle = '#fff'
+  ctx.lineWidth = 12
+  ctx.beginPath()
+  ctx.arc(128, 128, 92, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = 6
+  ctx.beginPath()
+  ctx.arc(128, 128, 44, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = 12
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2
+    ctx.beginPath()
+    ctx.moveTo(128 + Math.cos(a) * 70, 128 + Math.sin(a) * 70)
+    ctx.lineTo(128 + Math.cos(a) * 124, 128 + Math.sin(a) * 124)
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#fff'
+  ctx.beginPath()
+  ctx.arc(128, 128, 9, 0, Math.PI * 2)
+  ctx.fill()
+  tex.needsUpdate = true
+  return (reticleTex = tex)
+}
+
 const MAX_SPLATS = 6
 /** Shots that landed on this cover (a miss: the opponent wasn't behind it). */
 function splatsOn(history: Verdict[], current: Verdict | null, landed: boolean, seat: number, opp: number, slot: number) {
@@ -97,136 +269,270 @@ function splatsOn(history: Verdict[], current: Verdict | null, landed: boolean, 
   return all.filter((v) => v.shot[opp] === slot && !v.hit[seat]).slice(-MAX_SPLATS)
 }
 
+const _p = new THREE.Vector3()
+const _d = new THREE.Vector3()
+
 function Cover({ seat, side, slot }: { seat: number; side: number; slot: number }) {
   const body = useRef<THREE.Group>(null)
   const top = useRef<THREE.MeshBasicMaterial>(null)
   const target = useRef<THREE.Mesh>(null)
-  const splats = useRef<(THREE.Mesh | null)[]>([])
-  const fall = useRef(0)
+  const scorch = useRef<THREE.Mesh>(null)
+  const splats = useRef<(THREE.Group | null)[]>([])
+  const c = useRef({ fall: 0, down: false, glow: 0.8, smokeAt: 0 })
   const seatColor = useMemo(() => new THREE.Color(CAST[seat].color), [seat])
+  const oppColor = useDuel((s) => CAST[opponentOf(s, seat)].color)
+  // Box faces: +x, −x, +y, −y, front (+z, towards the middle), back.
+  const mats = useMemo(() => {
+    const plate = plateTexture()
+    const sign = signTexture(slot)
+    const steel = new THREE.MeshStandardMaterial({ color: '#232834', metalness: 0.8, roughness: 0.36 })
+    const face = () =>
+      new THREE.MeshStandardMaterial({ map: plate, metalness: 0.6, roughness: 0.42, emissive: new THREE.Color(CAST[seat].color), emissiveMap: sign, emissiveIntensity: 1 })
+    return { steel, front: face(), back: face(), edge: new THREE.MeshBasicMaterial({ color: CAST[seat].color, toneMapped: false }) }
+  }, [seat, slot])
+  const reticle = useMemo(() => reticleTexture(), [])
+  const blot = useMemo(() => splatTexture(slot % SPLAT_KINDS), [slot])
   useFrame(({ clock }, dtRaw) => {
     const dt = Math.min(dtRaw, 0.1)
     const st = useDuel.getState()
+    const s = c.current
     const opp = opponentOf(st, seat)
     const t = now()
-    // Destroyed: it tips forward into no man's land and goes dark.
+    // Destroyed: its charge blows, it tips forward into no man's land and goes dark.
     const broken = st.broken[seat] === slot
-    const was = fall.current
-    fall.current = broken ? Math.min(1, fall.current + dt / 0.7) : 0
-    if (broken && was === 0) flash(0.5)
+    const was = s.fall
+    s.fall = broken ? Math.min(1, s.fall + dt / 0.7) : 0
+    if (!broken) s.down = false
+    if (broken && was === 0) {
+      flash(0.5)
+      _p.set(slotX(slot), 0.25, side * COVER_Z)
+      emitDrops(_p, '#ffb347', 34, { dir: _d.set(0, 1, -side * 0.5), spread: 0.9, speed: 4.6, size: 0.028, life: 0.8, grav: 11, gain: 5, floor: 0.01 })
+      emitPuff(_p, '#fff1c8', { size: 0.9, life: 0.16, grow: 1.2 })
+    }
+    if (broken && !s.down && s.fall >= 0.92) {
+      // It lands: dust, and a few last sparks.
+      s.down = true
+      s.smokeAt = t
+      flash(0.25)
+      _p.set(slotX(slot), 0.15, side * (COVER_Z - 0.7))
+      for (let i = 0; i < 5; i++) emitPuff(_d.copy(_p).setX(_p.x + (i - 2) * 0.28), '#565c6a', { size: 0.55, life: 1.5, grow: 2.2, rise: 0.5, drift: 0.7 })
+      emitDrops(_p, '#ffb347', 14, { dir: _d.set(0, 1, 0), spread: 1, speed: 2.4, size: 0.022, life: 0.6, grav: 9, gain: 4, floor: 0.01 })
+    }
+    // It smoulders for a while.
+    if (s.down && t - s.smokeAt < 7 && Math.random() < dt * 2.2) {
+      _p.set(slotX(slot) + (Math.random() - 0.5) * 0.8, 0.3, side * (COVER_Z - 0.2 - Math.random() * 0.8))
+      emitPuff(_p, '#3a3f4b', { size: 0.3, life: 2.2, grow: 2.4, rise: 0.7, drift: 0.2 })
+    }
     if (body.current) {
-      const f = ease(fall.current)
-      body.current.rotation.x = -side * f * (Math.PI / 2 - 0.06)
+      const f = ease(s.fall)
+      // A little bounce as it hits the deck.
+      const bounce = s.fall > 0.92 ? Math.sin(((s.fall - 0.92) / 0.08) * Math.PI) * 0.03 : 0
+      body.current.rotation.x = -side * (f * (Math.PI / 2 - 0.06) - bounce)
       body.current.position.y = -f * 0.02
     }
     const pending = st.phase === 'choosing' || st.phase === 'stepping' || st.phase === 'checking'
+    const dark = st.phase === 'stepping' || st.phase === 'checking'
     // Your own choice glows in your colour; nobody else's is known.
     const mine = seat === ME && pending && st.myHide === slot
-    const glow = broken ? 0.04 : mine ? 2.2 + 0.5 * Math.sin(clock.elapsedTime * 5) : 0.55
-    top.current?.color.copy(seatColor).multiplyScalar(glow)
+    const shown = st.phase === 'reveal' && st.verdict?.hide[seat] === slot && t - st.revealAt >= RISE_AT
+    const want = broken ? 0.02 : mine ? 2.6 + 0.5 * Math.sin(clock.elapsedTime * 5) : shown ? 2.2 : dark ? 0.45 : 0.95
+    s.glow += (want - s.glow) * (1 - Math.exp(-dt * 9))
+    mats.front.emissiveIntensity = s.glow
+    mats.back.emissiveIntensity = s.glow * 0.9
+    top.current?.color.copy(seatColor).multiplyScalar(broken ? 0.04 : 0.35 + s.glow * 0.75)
+    mats.edge.color.copy(seatColor).multiplyScalar(broken ? 0.03 : 0.2 + s.glow * 0.45)
+    if (scorch.current) scorch.current.visible = broken
     if (target.current) {
       const aimed = opp === ME && pending && st.myShot === slot && !broken
       target.current.visible = aimed
       target.current.rotation.z = clock.elapsedTime * 0.9
+      target.current.scale.setScalar(1 + 0.06 * Math.sin(clock.elapsedTime * 6))
     }
     const landed = st.phase === 'reveal' && t - st.revealAt >= IMPACT_AT
     const list = broken ? [] : splatsOn(st.history, st.verdict, landed || st.phase === 'results', seat, opp, slot)
-    splats.current.forEach((m, i) => {
-      if (!m) return
+    splats.current.forEach((g, i) => {
+      if (!g) return
       const v = list[i]
-      m.visible = !!v
+      g.visible = !!v
       if (!v) return
-      const fresh = v === st.verdict && st.phase === 'reveal' ? ease((t - st.revealAt - IMPACT_AT) / 0.18) : 1
-      const r = (0.17 + 0.1 * rnd(v.round, slot, 1)) * (0.4 + 0.6 * fresh)
-      m.scale.set(r * (0.85 + 0.4 * rnd(v.round, slot, 2)), r, 1)
-      m.position.set((rnd(v.round, slot, 3) - 0.5) * 0.7, 0.55 + rnd(v.round, slot, 4) * 0.5, COVER_D / 2 + 0.004 + i * 0.002)
-      m.rotation.z = rnd(v.round, slot, 5) * 6.28
+      const age = v === st.verdict && st.phase === 'reveal' ? t - st.revealAt - IMPACT_AT : 99
+      const pop = ease(age / 0.14)
+      const size = (0.5 + 0.26 * rnd(v.round, slot, 1)) * (0.35 + 0.65 * pop)
+      const y = 0.62 + rnd(v.round, slot, 4) * 0.42
+      g.position.set((rnd(v.round, slot, 3) - 0.5) * 0.6, y, COVER_D / 2 + 0.006 + i * 0.003)
+      const blob = g.children[0]
+      const drip = g.children[1]
+      blob.scale.set(size * (0.9 + 0.3 * rnd(v.round, slot, 2)), size, 1)
+      blob.rotation.z = rnd(v.round, slot, 5) * 6.28
+      // The paint runs: slowly, and never past the foot of the cover.
+      const run = Math.min(y - 0.1, 0.34 + 0.3 * rnd(v.round, slot, 6)) * ease(age / 2.6)
+      drip.visible = run > 0.01
+      drip.scale.set(size * 0.62, Math.max(0.001, run), 1)
     })
   })
-  const oppColor = useDuel((s) => CAST[opponentOf(s, seat)].color)
   // The front faces the middle of the platform.
   return (
     <group position={[slotX(slot), 0, side * COVER_Z]} rotation-y={side > 0 ? Math.PI : 0}>
       <group ref={body}>
-        <mesh position={[0, COVER_H / 2, 0]} castShadow receiveShadow>
+        <mesh position={[0, COVER_H / 2 + 0.04, 0]} castShadow receiveShadow material={[mats.steel, mats.steel, mats.steel, mats.steel, mats.front, mats.back]}>
           <boxGeometry args={[COVER_W, COVER_H, COVER_D]} />
-          <meshStandardMaterial color="#1a1e2a" metalness={0.75} roughness={0.32} />
         </mesh>
-        {/* Feet. */}
+        {/* Posts, with a light strip down the front of each. */}
         {[-1, 1].map((k) => (
-          <mesh key={k} position={[k * (COVER_W / 2 - 0.12), 0.04, 0]} castShadow>
-            <boxGeometry args={[0.16, 0.08, 0.62]} />
-            <meshStandardMaterial color="#0e1017" metalness={0.8} roughness={0.3} />
-          </mesh>
+          <group key={k} position={[k * (COVER_W / 2 + 0.035), 0, 0]}>
+            <mesh position={[0, (COVER_H + 0.14) / 2, 0]} castShadow material={mats.steel}>
+              <boxGeometry args={[0.1, COVER_H + 0.14, COVER_D + 0.1]} />
+            </mesh>
+            <mesh position={[0, 0.045, -0.1]} castShadow material={mats.steel}>
+              <boxGeometry args={[0.18, 0.09, 0.86]} />
+            </mesh>
+            {/* A brace down to the foot, on the side they hide on. */}
+            <mesh position={[0, 0.4, -0.3]} rotation-x={0.62} castShadow material={mats.steel}>
+              <boxGeometry args={[0.06, 0.92, 0.06]} />
+            </mesh>
+          </group>
         ))}
-        {/* Hazard chevrons on the front. */}
-        {[0.28, 0.5].map((y) => (
-          <mesh key={y} position={[0, y, COVER_D / 2 + 0.002]}>
-            <planeGeometry args={[COVER_W - 0.16, 0.05]} />
-            <meshBasicMaterial color="#2a3142" toneMapped={false} />
+        {[-1, 1].map((k) => (
+          <mesh key={`e${k}`} position={[k * (COVER_W / 2 + 0.035), COVER_H / 2 + 0.07, COVER_D / 2 + 0.052]} material={mats.edge}>
+            <planeGeometry args={[0.028, COVER_H - 0.16]} />
           </mesh>
         ))}
         {/* The owner's colour along the top edge. */}
-        <mesh position={[0, COVER_H + 0.02, 0]}>
-          <boxGeometry args={[COVER_W, 0.04, COVER_D + 0.02]} />
+        <mesh position={[0, COVER_H + 0.065, 0]}>
+          <boxGeometry args={[COVER_W - 0.04, 0.05, COVER_D + 0.03]} />
           <meshBasicMaterial ref={top} color={CAST[seat].color} toneMapped={false} />
         </mesh>
         {/* Your target. */}
-        <mesh ref={target} position={[0, COVER_H * 0.56, COVER_D / 2 + 0.03]} visible={false}>
-          <ringGeometry args={[0.24, 0.3, 4, 1]} />
-          <meshBasicMaterial color="#ff4d3d" toneMapped={false} side={THREE.DoubleSide} />
+        <mesh ref={target} position={[0, COVER_H * 0.56, COVER_D / 2 + 0.05]} visible={false}>
+          <planeGeometry args={[0.78, 0.78]} />
+          <meshBasicMaterial map={reticle} color={[2.4, 0.5, 0.35]} transparent depthWrite={false} toneMapped={false} />
+        </mesh>
+        {/* Where the charge went off (seen once it's on its face). */}
+        <mesh ref={scorch} position={[0, COVER_H * 0.3, -COVER_D / 2 - 0.004]} rotation-y={Math.PI} visible={false}>
+          <planeGeometry args={[1.1, 0.8]} />
+          <meshBasicMaterial map={blot} color="#050608" transparent opacity={0.9} depthWrite={false} />
         </mesh>
         {Array.from({ length: MAX_SPLATS }, (_, i) => (
-          <mesh key={i} ref={(m) => void (splats.current[i] = m)} visible={false}>
-            <circleGeometry args={[1, 18]} />
-            <meshBasicMaterial color={oppColor} toneMapped={false} />
-          </mesh>
+          <group key={i} ref={(g) => void (splats.current[i] = g)} visible={false}>
+            <mesh>
+              <planeGeometry args={[1, 1]} />
+              <meshBasicMaterial map={splatTexture((slot + i) % SPLAT_KINDS)} color={oppColor} transparent depthWrite={false} toneMapped={false} />
+            </mesh>
+            <mesh geometry={DRIP_GEO}>
+              <meshBasicMaterial map={dripTexture((slot + i) % SPLAT_KINDS)} color={oppColor} transparent depthWrite={false} toneMapped={false} />
+            </mesh>
+          </group>
         ))}
       </group>
     </group>
   )
 }
+/** A unit plane that hangs from its top edge, so scaling Y makes the drips longer. */
+const DRIP_GEO = new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0)
 
-// ---- backlight ----------------------------------------------------------------------------
-/** A light wall behind a row. A finalist who hasn't sealed yet moves in front of it as a dark figure. */
-function Backlight({ seat, side }: { seat: number; side: number }) {
-  const mat = useRef<THREE.MeshBasicMaterial>(null)
-  const color = useMemo(() => new THREE.Color(CAST[seat].color), [seat])
-  const tex = useMemo(() => {
-    const { ctx, canvas, tex: t } = canvasTex(256, 64)
-    const g = ctx.createLinearGradient(0, 0, 0, canvas.height)
-    g.addColorStop(0, '#404040')
-    g.addColorStop(0.55, '#ffffff')
-    g.addColorStop(1, '#8a8a8a')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.fillStyle = 'rgba(0,0,0,0.28)'
-    for (let x = 0; x < canvas.width; x += 16) ctx.fillRect(x, 0, 2, canvas.height)
-    t.needsUpdate = true
-    return t
-  }, [])
+// ---- LED walls ----------------------------------------------------------------------------
+const wallShader = {
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uColor;
+    uniform float uLevel;
+    uniform float uTime;
+    uniform float uSeal;
+    uniform float uPulse;
+    uniform vec2 uGrid;
+    varying vec2 vUv;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main() {
+      vec2 g = vUv * uGrid;
+      vec2 cell = floor(g);
+      vec2 f = fract(g) - 0.5;
+      // One square lamp per cell; far away the lamps melt into an even glow.
+      float lamp = smoothstep(0.47, 0.3, max(abs(f.x), abs(f.y)));
+      float far = clamp(fwidth(g.x) * 1.6, 0.0, 1.0);
+      lamp = mix(lamp, 0.6, far);
+      vec2 c = (cell + 0.5) / uGrid;
+      // Open: tall bars drifting sideways under chevrons that climb.
+      float bars = 0.5 + 0.5 * sin(c.x * 20.0 - uTime * 1.1 + sin(c.y * 2.5 + uTime * 0.5) * 1.3);
+      float chev = step(0.5, fract(abs(c.x - 0.5) * 5.0 - c.y * 0.9 + uTime * 0.22));
+      float open = 0.62 + 0.26 * bars + 0.12 * chev;
+      // Sealed: cipher noise.
+      float n = hash(cell + floor(uTime * 8.0));
+      float sealed = 0.12 + 0.88 * step(0.74, n);
+      float v = mix(open, sealed, uSeal);
+      // A flash runs out from the middle.
+      float d = abs(c.x - 0.5) * 2.0;
+      v += uPulse * 2.0 * smoothstep(0.3, 0.0, abs(d - (1.0 - uPulse)));
+      // Cabinet seams.
+      vec2 panel = fract(vUv * vec2(uGrid.x / 16.0, uGrid.y / 16.0));
+      float seam = step(panel.x, 0.012) + step(panel.y, 0.02);
+      vec3 col = uColor * (uLevel * v * lamp * 1.5 + 0.015);
+      gl_FragColor = vec4(col * (1.0 - 0.6 * clamp(seam, 0.0, 1.0)), 1.0);
+    }`,
+}
+
+/** An LED wall behind a row. A finalist who hasn't sealed yet moves in front of it as a dark figure. */
+function LedWall({ seat, side }: { seat: number; side: number }) {
   // The near wall stays low so the camera behind it sees the floor.
   const h = side > 0 ? 0.45 : 1.9
-  const level = useRef(0.5)
-  useFrame(({ clock }, dt) => {
+  const tall = h + 0.6
+  const WIDE = 4.9
+  // Built by hand: the uniforms are written every frame, so they must be this exact object.
+  const wallMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        ...wallShader,
+        uniforms: {
+          uColor: { value: new THREE.Color(CAST[seat].color) },
+          uLevel: { value: 0.5 },
+          uTime: { value: 0 },
+          uSeal: { value: 0 },
+          uPulse: { value: 0 },
+          uGrid: { value: new THREE.Vector2(80, Math.round((80 * tall) / WIDE)) },
+        },
+        side: THREE.DoubleSide,
+      }),
+    [seat, tall],
+  )
+  const uniforms = wallMat.uniforms
+  useFrame(({ clock }, dtRaw) => {
+    const dt = Math.min(dtRaw, 0.1)
     const st = useDuel.getState()
     let want = 0.5
-    if (st.phase === 'choosing') want = st.locked[seat] ? 0.16 + 0.05 * Math.sin(clock.elapsedTime * 17) : 0.95
-    else if (st.phase === 'stepping' || st.phase === 'checking') want = 0.08
-    else if (st.phase === 'reveal') want = 0.55 + fx.flash
-    level.current += (want - level.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 6))
-    mat.current?.color.copy(color).multiplyScalar(level.current)
+    let seal = 0
+    if (st.phase === 'choosing') {
+      seal = st.locked[seat] ? 1 : 0
+      want = st.locked[seat] ? 0.2 : 0.95
+    } else if (st.phase === 'stepping' || st.phase === 'checking') {
+      want = 0.12
+      seal = 1
+    } else if (st.phase === 'reveal') want = 0.6
+    else if (st.champion !== null) want = st.champion === seat ? 1.1 : 0.2
+    uniforms.uLevel.value += (want - uniforms.uLevel.value) * (1 - Math.exp(-dt * 6))
+    uniforms.uSeal.value += (seal - uniforms.uSeal.value) * (1 - Math.exp(-dt * 7))
+    uniforms.uPulse.value = Math.min(1, fx.flash * 1.6)
+    uniforms.uTime.value = clock.elapsedTime
   })
   return (
     <group position={[0, 0, side * (STAND_Z + 0.95)]} rotation-y={side > 0 ? Math.PI : 0}>
-      <mesh position={[0, h / 2 - 0.3, 0]}>
-        <planeGeometry args={[4.9, h + 0.6]} />
-        <meshBasicMaterial ref={mat} map={tex} toneMapped={false} side={THREE.DoubleSide} />
+      <mesh position={[0, h / 2 - 0.3, 0]} material={wallMat}>
+        <planeGeometry args={[WIDE, tall]} />
       </mesh>
-      <mesh position={[0, h + 0.33, 0]}>
-        <boxGeometry args={[5.05, 0.08, 0.1]} />
-        <meshStandardMaterial color="#0e1017" metalness={0.8} roughness={0.3} />
+      {/* The cabinet: a rail over the top and a post at each end. */}
+      <mesh position={[0, h + 0.05, -0.04]}>
+        <boxGeometry args={[WIDE + 0.3, 0.1, 0.16]} />
+        <meshStandardMaterial color="#1a1e29" metalness={0.8} roughness={0.35} />
       </mesh>
+      {[-1, 1].map((k) => (
+        <mesh key={k} position={[k * (WIDE / 2 + 0.08), h / 2 - 0.25, -0.04]}>
+          <boxGeometry args={[0.14, tall + 0.1, 0.16]} />
+          <meshStandardMaterial color="#1a1e29" metalness={0.8} roughness={0.35} />
+        </mesh>
+      ))}
     </group>
   )
 }
@@ -300,44 +606,61 @@ function RowTag({ seat, side }: { seat: number; side: number }) {
   )
 }
 
+
 // ---- the paint blaster --------------------------------------------------------------------
 /** Where each finalist's blaster muzzle is right now (world space), for the paint to leave from. */
 const muzzles = new Map<number, THREE.Vector3>()
+/** Drawn a little over life-size, like a prop made for television. */
+const BLASTER_SIZE = 1.3
+/** Offset of the barrel from the palm, along the hand bone's Z (the back of the hand). */
+const BLASTER_UP = 0.06
 
 /**
- * A paint blaster, built to sit in a Mixamo right hand: the hand bone's +Y runs from the wrist
+ * A paint marker, built to sit in a Mixamo right hand: the hand bone's +Y runs from the wrist
  * along the fingers, so the grip lies in the palm and the barrel points where the hand points.
+ * Gunmetal body, the finalist's paint in the hopper on top, at the muzzle and down each side.
  */
 function buildBlaster(color: string) {
   const g = new THREE.Group()
-  // Light body, so it reads against the dark set from across the arena.
-  const dark = new THREE.MeshStandardMaterial({ color: '#e6eaf2', emissive: '#aab4c8', emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.4 })
-  const paint = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9, roughness: 0.35 })
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
+  // Lifted a little by its own glow, so it still reads when the set goes dark.
+  const body = new THREE.MeshStandardMaterial({ color: '#667089', emissive: '#232a3a', emissiveIntensity: 0.7, metalness: 0.65, roughness: 0.32 })
+  const dark = new THREE.MeshStandardMaterial({ color: '#191c25', metalness: 0.5, roughness: 0.5 })
+  const paint = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.2, roughness: 0.3 })
+  const tank = new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.75, roughness: 0.12, clearcoat: 1, transparent: true, opacity: 0.92 })
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, z: number, rx = 0) => {
     const m = new THREE.Mesh(geo, mat)
-    m.position.set(x, y, z)
+    m.position.set(0, y, z)
+    m.rotation.x = rx
     m.castShadow = true
     g.add(m)
     return m
   }
+  const Z = BLASTER_UP + 0.01
   // Grip, in the palm.
-  add(new THREE.BoxGeometry(0.045, 0.11, 0.06), dark, 0, 0.085, 0)
-  // Body and barrel, above the knuckles, pointing along the fingers.
-  add(new THREE.BoxGeometry(0.055, 0.2, 0.07), dark, 0, 0.14, BLASTER_UP)
-  add(new THREE.CylinderGeometry(0.022, 0.026, 0.26, 12), dark, 0, 0.36, BLASTER_UP)
-  add(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), paint, 0, 0.48, BLASTER_UP)
-  // Paint hopper on top.
-  add(new THREE.SphereGeometry(0.06, 14, 10), paint, 0, 0.12, BLASTER_UP + 0.08)
+  add(new THREE.BoxGeometry(0.042, 0.095, 0.058), dark, 0.075, 0)
+  // Receiver, with a paint-coloured flash down each side and a sight rail on top.
+  add(new THREE.BoxGeometry(0.06, 0.25, 0.082), body, 0.14, Z)
+  add(new THREE.BoxGeometry(0.066, 0.15, 0.02), paint, 0.15, Z + 0.004)
+  add(new THREE.BoxGeometry(0.022, 0.2, 0.014), dark, 0.15, Z + 0.048)
+  // Stock, back over the wrist.
+  add(new THREE.BoxGeometry(0.04, 0.13, 0.05), dark, -0.05, Z)
+  add(new THREE.BoxGeometry(0.052, 0.026, 0.09), body, -0.125, Z - 0.006)
+  // Barrel: shroud, tube, and a muzzle ring in the paint colour.
+  add(new THREE.CylinderGeometry(0.035, 0.035, 0.13, 14), body, 0.325, Z)
+  add(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 12), dark, 0.43, Z)
+  add(new THREE.CylinderGeometry(0.031, 0.027, 0.04, 14), paint, 0.52, Z)
+  // Air bottle under the barrel.
+  add(new THREE.CylinderGeometry(0.026, 0.026, 0.15, 12), dark, 0.275, Z - 0.064)
+  add(new THREE.SphereGeometry(0.026, 12, 8), paint, 0.35, Z - 0.064)
+  // The hopper on top, full of their paint.
+  add(new THREE.CylinderGeometry(0.017, 0.017, 0.05, 10), dark, 0.13, Z + 0.062, Math.PI / 2)
+  add(new THREE.CapsuleGeometry(0.044, 0.085, 6, 14), tank, 0.12, Z + 0.118)
   const tip = new THREE.Object3D()
   tip.name = 'muzzle'
-  tip.position.set(0, 0.5, BLASTER_UP)
+  tip.position.set(0, 0.545, Z)
   g.add(tip)
   return g
 }
-/** Drawn a little over life-size, like a prop made for television. */
-const BLASTER_SIZE = 1.3
-/** Offset of the barrel from the palm, along the hand bone's Z (the back of the hand). */
-const BLASTER_UP = 0.05
 
 // ---- the finalists ------------------------------------------------------------------------
 const _dir = new THREE.Vector3()
@@ -350,6 +673,15 @@ const _basis = new THREE.Matrix4()
 const _want = new THREE.Quaternion()
 const _parent = new THREE.Quaternion()
 const UP = new THREE.Vector3(0, 1, 0)
+/** Stains on the chest: x, y (metres from the upper-spine joint) and size. */
+const STAINS: [number, number, number][] = [
+  [0.05, 0.07, 0.24],
+  [-0.08, -0.04, 0.2],
+  [0.03, -0.15, 0.18],
+]
+/** How far in front of the spine joint the shirt is. */
+const STAIN_OUT = 0.15
+const STAIN_GEO = new THREE.PlaneGeometry(1, 1)
 
 /**
  * Turn a Mixamo limb bone so it points along `dir` (world space), by `weight`. A Mixamo bone's
@@ -397,6 +729,29 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
       muzzles.delete(seat)
     }
   }, [hands, blaster, seat])
+  // Paint that found them stays on their shirt: one stain per hit, in the opponent's colour.
+  const oppColor = useDuel((st) => CAST[opponentOf(st, seat)].color)
+  const stains = useMemo(() => {
+    const g = new THREE.Group()
+    STAINS.forEach(([x, y, size], i) => {
+      const m = new THREE.Mesh(STAIN_GEO, new THREE.MeshBasicMaterial({ map: splatTexture((seat + i) % SPLAT_KINDS), color: oppColor, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }))
+      m.position.set(x, y, STAIN_OUT)
+      m.rotation.z = i * 2.1 + seat
+      m.scale.setScalar(size)
+      m.visible = false
+      g.add(m)
+    })
+    return g
+  }, [seat, oppColor])
+  useEffect(() => {
+    const chest = bones.Spine2
+    if (!chest) return
+    chest.add(stains)
+    chest.updateWorldMatrix(true, false)
+    chest.getWorldScale(_scale)
+    stains.scale.setScalar(1 / (_scale.x || 1))
+    return () => void chest.remove(stains)
+  }, [bones, stains])
   const c = useRef({
     x: 0,
     vel: 0,
@@ -609,10 +964,12 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
       }
     }
     ;(blaster.userData.track as (() => void) | undefined)?.()
+    const hits = START_LIVES - livesShown(st, seat)
+    stains.children.forEach((m, i) => (m.visible = i < hits))
     // Your own finalist stays lit; an unsealed opponent is only a shape against their light wall.
     if (rim.current) {
       const lit = known || st.phase === 'reveal' || st.phase === 'results' || st.phase === 'intro' || st.phase === 'loading'
-      const want = lit ? 6 : 0.4
+      const want = lit ? 3 : 0.4
       rim.current.intensity += (want - rim.current.intensity) * (1 - Math.exp(-dt * 6))
     }
   })
@@ -620,32 +977,30 @@ function Finalist({ seat, side }: { seat: number; side: number }) {
     <group ref={root} position={[0, 0, side * STAND_Z]} rotation-y={side > 0 ? Math.PI : 0}>
       <primitive object={char.scene} />
       {/* Rim light in their colour, from behind. */}
-      <pointLight ref={rim} position={[0, 2.4, -0.9]} color={CAST[seat].color} intensity={6} distance={4} decay={2} />
+      <pointLight ref={rim} position={[0, 2.4, -0.9]} color={CAST[seat].color} intensity={3} distance={4} decay={2} />
     </group>
   )
 }
 
 // ---- paint --------------------------------------------------------------------------------
-const DROPS = 16
 const _from = new THREE.Vector3()
 const _to = new THREE.Vector3()
+/** A teardrop that trails behind the ball, fat end at the ball. */
+const TRAIL_GEO = new THREE.CylinderGeometry(0.06, 0, 0.95, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.47)
 
-/** One finalist's shot: a paint ball across the platform, then the splash where it lands. */
+/** One finalist's shot: a streak of paint across the platform, then the splash where it lands. */
 function Paint({ seat, side }: { seat: number; side: number }) {
-  const ball = useRef<THREE.Mesh>(null)
-  const drops = useRef<(THREE.Mesh | null)[]>([])
-  const fired = useRef('')
+  const shot = useRef<THREE.Group>(null)
+  const s = useRef({ fired: '', landed: '' })
   const fromAt = useRef(new THREE.Vector3())
+  const color = CAST[seat].color
+  const glow = useMemo(() => softDisc(), [])
   useFrame(() => {
     const st = useDuel.getState()
     const v = st.verdict
     const k = now() - st.revealAt
-    const live = st.phase === 'reveal' && !!v
-    if (ball.current) ball.current.visible = false
-    if (!live || !v) {
-      for (const d of drops.current) if (d) d.visible = false
-      return
-    }
+    if (shot.current) shot.current.visible = false
+    if (st.phase !== 'reveal' || !v) return
     const opp = opponentOf(st, seat)
     const hit = v.hit[opp]
     // From the blaster in their hand (a fixed point in front of them if the rig has no hand bone).
@@ -656,41 +1011,47 @@ function Paint({ seat, side }: { seat: number; side: number }) {
     // A hit lands on the opponent standing behind that cover; a miss on the cover's face.
     if (hit) _to.set(slotX(v.shot[seat]), 1.42, -side * (STAND_Z - 0.14))
     else _to.set(slotX(v.shot[seat]), 0.95, -side * (COVER_Z - COVER_D / 2 - 0.02))
+    const key = `${st.game}-${v.round}`
     const u = (k - FIRE_AT) / (IMPACT_AT - FIRE_AT)
-    if (k >= FIRE_AT && fired.current !== `${st.game}-${v.round}`) {
-      fired.current = `${st.game}-${v.round}`
+    if (k >= FIRE_AT && k < FIRE_AT + 0.5 && s.current.fired !== key) {
+      s.current.fired = key
       flash(0.45)
+      // The blaster spits: a flash at the muzzle and a spray down the line of the shot.
+      _dir.copy(_to).sub(_from).normalize()
+      emitPuff(_from, '#ffffff', { size: 0.3, life: 0.08, grow: 0.6, drift: 0 })
+      emitPuff(_from, color, { size: 0.34, life: 0.25, grow: 1.2, drift: 0.2 })
+      emitDrops(_from, color, 12, { dir: _dir, spread: 0.3, speed: 5.5, size: 0.028, life: 0.4, gain: 1.6, floor: 0.01, stay: 4 })
     }
-    if (ball.current && u >= 0 && u < 1) {
-      ball.current.visible = true
-      ball.current.position.lerpVectors(_from, _to, u)
-      ball.current.position.y += Math.sin(u * Math.PI) * 0.12
+    if (shot.current && u >= 0 && u < 1) {
+      shot.current.visible = true
+      shot.current.position.lerpVectors(_from, _to, u)
+      shot.current.position.y += Math.sin(u * Math.PI) * 0.12
+      shot.current.lookAt(_to)
+      // It sheds as it flies.
+      emitDrops(shot.current.position, color, 1, { speed: 0.5, size: 0.022, life: 0.6, gain: 1.2, floor: 0.01, stay: 5 })
     }
-    const age = k - IMPACT_AT
-    drops.current.forEach((d, i) => {
-      if (!d) return
-      d.visible = age >= 0 && age < 0.9
-      if (!d.visible) return
-      // Splash back towards the shooter, in a cone.
-      _dir.set((rnd(i, v.round, 1) - 0.5) * 2.2, rnd(i, v.round, 2) * 1.8 + 0.2, side * (0.4 + rnd(i, v.round, 3) * 1.6))
-      const sp = (hit ? 2.4 : 1.7) * (0.5 + rnd(i, v.round, 4))
-      d.position.set(_to.x + _dir.x * sp * age, _to.y + _dir.y * sp * age - 4.9 * age * age, _to.z + _dir.z * sp * age)
-      d.scale.setScalar((0.035 + 0.04 * rnd(i, v.round, 5)) * (1 - age / 0.9))
-    })
+    if (k >= IMPACT_AT && k < IMPACT_AT + 0.5 && s.current.landed !== key) {
+      s.current.landed = key
+      // It bursts back towards whoever fired it; the specks that reach the deck stay there.
+      _dir.set(0, 0.5, side)
+      emitDrops(_to, color, hit ? 48 : 34, { dir: _dir, spread: 0.85, speed: hit ? 3.6 : 2.9, size: 0.034, life: 1.2, gain: 1.3, floor: 0.01, stay: 7 })
+      emitPuff(_to, '#ffffff', { size: 0.34, life: 0.09, grow: 0.8, drift: 0 })
+      emitPuff(_to, color, { size: hit ? 0.6 : 0.45, life: 0.45, grow: 1.1, drift: 0.3 })
+    }
   })
   return (
-    <>
-      <mesh ref={ball} visible={false}>
-        <sphereGeometry args={[0.075, 14, 10]} />
-        <meshBasicMaterial color={CAST[seat].color} toneMapped={false} />
+    <group ref={shot} visible={false}>
+      <mesh scale={[0.075, 0.075, 0.16]}>
+        <sphereGeometry args={[1, 14, 10]} />
+        <meshBasicMaterial color={color} toneMapped={false} />
       </mesh>
-      {Array.from({ length: DROPS }, (_, i) => (
-        <mesh key={i} ref={(m) => void (drops.current[i] = m)} visible={false}>
-          <sphereGeometry args={[1, 8, 6]} />
-          <meshBasicMaterial color={CAST[seat].color} toneMapped={false} />
-        </mesh>
-      ))}
-    </>
+      <mesh geometry={TRAIL_GEO}>
+        <meshBasicMaterial color={color} transparent opacity={0.55} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+      <sprite scale={[0.6, 0.6, 1]}>
+        <spriteMaterial map={glow} color={color} transparent opacity={0.7} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </sprite>
+    </group>
   )
 }
 
@@ -705,11 +1066,11 @@ function RowSpot({ seat, side }: { seat: number; side: number }) {
   useFrame((_, dt) => {
     const st = useDuel.getState()
     const known = seat === ME
-    let want = 110
+    let want = 90
     // Darkness = encrypted: a row nobody can place stays unlit until the reveal.
-    if (st.phase === 'choosing') want = known ? 80 : 0
-    else if (st.phase === 'stepping' || st.phase === 'checking') want = known ? 22 : 0
-    else if (st.phase === 'reveal') want = now() - st.revealAt >= RISE_AT ? 150 : known ? 22 : 0
+    if (st.phase === 'choosing') want = known ? 60 : 0
+    else if (st.phase === 'stepping' || st.phase === 'checking') want = known ? 20 : 0
+    else if (st.phase === 'reveal') want = now() - st.revealAt >= RISE_AT ? 120 : known ? 20 : 0
     if (light.current) light.current.intensity += (want - light.current.intensity) * (1 - Math.exp(-Math.min(dt, 0.1) * 7))
   })
   return (
@@ -724,7 +1085,7 @@ function RowSpot({ seat, side }: { seat: number; side: number }) {
         penumbra={0.6}
         distance={13}
         decay={1.1}
-        intensity={110}
+        intensity={90}
         castShadow={side > 0}
         shadow-mapSize={[1024, 1024]}
       />
@@ -738,13 +1099,13 @@ function CentreSpot() {
   useFrame(() => {
     const st = useDuel.getState()
     const dark = st.phase === 'stepping' || st.phase === 'checking'
-    const want = dark ? 12 : 40 + 40 * fx.light
+    const want = dark ? 14 : 40 + 40 * fx.light
     if (light.current) light.current.intensity += (want - light.current.intensity) * 0.06
   })
   return (
     <>
       <primitive object={target} />
-      <spotLight ref={light} target={target} position={[0, 8.5, 0]} color="#cfe6ff" angle={0.3} penumbra={0.7} distance={14} decay={1.1} intensity={60} />
+      <spotLight ref={light} target={target} position={[0, 8.5, 0]} color="#cfe6ff" angle={0.42} penumbra={0.8} distance={14} decay={1.1} intensity={60} />
     </>
   )
 }
@@ -755,7 +1116,9 @@ export function DuelSet() {
   return (
     <group>
       <Platform />
+      <Towers />
       <CentreSpot />
+      <Particles />
       {finalists.map((seat, i) => {
         const side = i === 0 ? 1 : -1
         return (
@@ -763,7 +1126,7 @@ export function DuelSet() {
             {[0, 1, 2].map((slot) => (
               <Cover key={slot} seat={seat} side={side} slot={slot} />
             ))}
-            <Backlight seat={seat} side={side} />
+            <LedWall seat={seat} side={side} />
             <RowSpot seat={seat} side={side} />
             <Paint seat={seat} side={side} />
             {/* Your own tag would fill the frame from behind your row; the HUD has yours. */}

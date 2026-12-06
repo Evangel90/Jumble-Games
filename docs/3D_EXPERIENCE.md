@@ -51,14 +51,14 @@ Every set change is a short cinematic of about 6 to 10 seconds. It also covers t
 
 ### Stage 3: Cover Duel (D41, D42)
 
-- **The set:** a round platform with two rows of three barricades facing each other, a light wall behind each row in its finalist's colour, and a cyan line down the middle. The host stands off to one side as the referee.
+- **The set (D44):** a round, two-step platform with a painted deck and two rows of three armoured barricades facing each other. Each barricade carries its name (LEFT / CENTRE / RIGHT) in lights. Behind each row is an LED wall in its finalist's colour; four lighting towers stand at the corners with beams in the finalists' colours. A cyan line runs down the middle. The host stands off to one side as the referee, in his own light.
 - **Choosing (30 s):** the camera sits high behind the near row (yours, when you play). Your finalist walks to the cover you pick and crouches; that cover's top edge glows, and a red marker sits on the opponent's cover you aim at.
 - **The tease:** an opponent who hasn't sealed yet is a backlit figure ducking between their covers and looking over the top. It is drawn at random by the viewer's browser, because the real hiding place is encrypted. Once they seal, the figure drops out of sight and their wall dims.
 - **The wait:** both rows go dark (darkness = encrypted) while the camera pushes in and the wall shows ciphertext.
-- **The reveal:** a cut to the side. Both finalists rise from their real covers and fire paint blasters at the same moment. A hit bursts on the opponent, who slumps while the shooter celebrates; a miss leaves a splat on the barricade for the rest of the duel.
-- **Round 5:** one barricade on each side tips over into the middle and goes dark; its buttons are disabled.
+- **The reveal:** a cut to the side. Both finalists rise from their real covers and fire paint blasters at the same moment. A hit bursts on the opponent and leaves a stain on their shirt; they slump while the shooter celebrates. A miss leaves a splat on the barricade that drips and stays for the rest of the duel. Specks of paint stay on the deck.
+- **Round 5:** one barricade on each side blows in a shower of sparks, tips over into the middle, goes dark and smoulders; its buttons are disabled.
 - **Lives:** three lamps per finalist on the HUD, the LED wall and the tag over the far row.
-- **Champion:** crowd cutaway, then a slow arc around the winner.
+- **Champion:** crowd cutaway, then the winner from the front over their own barricade, under confetti in their colour, with every tower beam on them.
 
 ### Finale: The Reveal (the fairness proof)
 
