@@ -52,6 +52,8 @@ interface SessionState {
   recovered: boolean
   connect: () => Promise<void>
   useGuest: () => void
+  /** Back to the key choice (MetaMask or guest). A guest key stays saved in this browser, so choosing guest again returns the same key. */
+  signOut: () => void
   refresh: () => Promise<void>
   fund: (eth?: string) => Promise<void>
   sweep: () => Promise<void>
@@ -188,6 +190,18 @@ export const useSession = create<SessionState>((set, get) => ({
     remember({ kind: 'guest' })
     set({ burner, owner: null, guest: true, status: 'ready', error: null })
     void get().refresh()
+  },
+
+  signOut() {
+    account = null
+    burnerClient = null
+    ownerClient = null
+    try {
+      sessionStorage.removeItem(RESUME_KEY)
+    } catch {
+      /* private mode */
+    }
+    set({ status: 'none', error: null, owner: null, burner: null, balance: 0n, guest: false, recovered: false })
   },
 
   async refresh() {

@@ -301,15 +301,16 @@ function Online({ onBack }: { onBack: () => void }) {
   return (
     <div className="fo-panel">
       <div className="fo-panel-head">
-        <button
-          className="link"
-          onClick={() => {
-            net.leave()
-            onBack()
-          }}
-        >
-          ← Leave
-        </button>
+        {net.roomId === null ? (
+          <button className="link" onClick={onBack}>
+            ← Back
+          </button>
+        ) : (
+          // Out of the room, back to the room choice (create, solo, join).
+          <button className="link" disabled={!!net.busy} onClick={net.leave}>
+            ← Rooms
+          </button>
+        )}
         <span className="kicker">Play online · Sepolia</span>
       </div>
       <div className="lobby-key">
@@ -329,11 +330,25 @@ function Online({ onBack }: { onBack: () => void }) {
           <button className="chip-btn" onClick={() => void s.refresh()}>
             Refresh
           </button>
+          <button
+            className="chip-btn"
+            disabled={!!net.busy}
+            title="Choose MetaMask or guest again"
+            onClick={() => {
+              // A seat belongs to its key: changing key means stepping out of the room first.
+              if (net.roomId !== null) net.leave()
+              s.signOut()
+            }}
+          >
+            Switch key
+          </button>
         </span>
       </div>
       {low && (
         <div className="lobby-warn">
-          {s.guest ? 'Send this guest key some Sepolia ETH (e.g. from a faucet) for gas.' : 'Top up your game key with a little Sepolia ETH for gas.'}
+          {s.guest
+            ? 'This guest key has no Sepolia ETH yet, so the rooms below are locked. Copy the address, send it a little Sepolia ETH (e.g. from a faucet), then press Refresh. Or press Switch key to use MetaMask instead.'
+            : 'Top up your game key with a little Sepolia ETH for gas. The rooms below unlock once it arrives.'}
         </div>
       )}
 

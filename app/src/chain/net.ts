@@ -191,7 +191,13 @@ export const useNet = create<NetState>((set, get) => {
       } catch {
         /* ignore */
       }
-      set({ mode: 'practice', roomId: null, seat: -1, room: null })
+      // An invite link (?room=N) would put this tab straight back in the room on the next load.
+      const url = new URL(window.location.href)
+      if (url.searchParams.has('room')) {
+        url.searchParams.delete('room')
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+      }
+      set({ mode: 'practice', roomId: null, seat: -1, room: null, error: null })
     },
     suspend() {
       poller?.stop()
