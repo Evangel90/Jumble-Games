@@ -130,7 +130,7 @@ const bits = (m: number) => [...Array(8).keys()].filter((i) => (m >> i) & 1).joi
 
 // ------------------------------------------------------------------ Game 1
 
-async function game1(t: Tournament, floor: TrapdoorFloor, me: string) {
+async function game1(t: Tournament, floor: TrapdoorFloor, _me: string) {
   log("=== Game 1: Trapdoor Floor, practice room (you vs 7 bots) ===");
   const created = await newPracticeRoom(t, 1);
   const roomId = created.roomId;

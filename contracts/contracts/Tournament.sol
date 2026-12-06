@@ -8,7 +8,7 @@ import {IGameModule, ITournament} from "./interfaces/IJumble.sol";
 ///         stage, the alive set and the current phase deadline. Holds no encrypted state.
 ///         Game modules (one per stage) run the games and are the only contracts allowed to change the
 ///         alive set, the deadline, or move a room to the next stage (`reportAdvance`).
-/// @dev Stages: 0 = lobby, 1 = Trapdoor Floor, 2 = Hidden Path, 3 = Marbles Duel, 4 = finished.
+/// @dev Stages: 0 = lobby, 1 = Trapdoor Floor, 2 = Hidden Path, 3 = Cover Duel, 4 = finished.
 ///      Seat masks are uint8 bitmasks: bit i = seat i.
 contract Tournament is ITournament {
     uint8 public constant SEATS = 8;

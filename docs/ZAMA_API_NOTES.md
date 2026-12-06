@@ -1,5 +1,10 @@
 # Zama API notes (verified 2026-11-26)
 
+> **Status, 2026-12-06.** The API facts below still hold. The measurement sections are a dated log:
+> Game 3 was Marbles Duel when they were taken and is now Cover Duel (D41), and all four contracts were
+> redeployed on 2026-12-04. Current addresses are in `contracts/deployments/sepolia.json`; the current
+> per-function gas and HCU table is in the root `README.md` and is printed by `npx hardhat test`.
+
 Checked against docs.zama.org, the zama-ai GitHub repos, npm, and live reads of the Sepolia contracts. These notes replace anything the original brief said about APIs. Re-check before upgrading any package.
 
 ## Network
@@ -109,7 +114,7 @@ HCU cost per operation (scalar operand / encrypted operand):
 What this means for the game contracts:
 - **The binding limit is sequential depth.** A single chain of dependent operations can be about **67 ops long at most** (5M depth). Every resolve must compute per seat, in parallel lanes, and must not build long running chains. (The old Game 1 collision accumulator is gone: picks are public since D34, see "Game 1 measurements" below.)
 - An intermediate op costs only about **12k gas**. Persisting a handle (`allowThis` + `makePubliclyDecryptable` + storage) costs about **100k+ gas**. The earlier figure of about 150k per op from Sepolia samples was mostly these persistence costs. Minimise the number of stored and revealed handles.
-- These are mock figures. **Real Sepolia gas is still to be measured** with `contracts/scripts/spike-sepolia.ts`.
+- These are mock figures. Real Sepolia gas was measured later with `contracts/scripts/spike-sepolia.ts`: see "Sepolia measurements" below.
 
 To measure HCU in mock mode, call `fhevm.computeTransactionHCU(receipt)`. It returns `{ globalHCU, maxHCUDepth, HCUDepthByHandle }`. This helper is in the plugin source, not the docs.
 
@@ -181,7 +186,7 @@ Run with `npm run spike:sepolia` in `contracts/`. Contract: `RevealSpike` at `0x
 
 ### Game 2 and Game 3 measurements (mock mode, 2026-11-26)
 
-From `contracts/test/HiddenPath.ts` and `contracts/test/MarblesDuel.ts` (worst case seen per tx). Mock-mode gas only; nothing here has run on Sepolia yet.
+From `contracts/test/HiddenPath.ts` and `contracts/test/MarblesDuel.ts` (worst case seen per tx), mock-mode gas. *The Game 3 rows describe Marbles Duel, which Cover Duel replaced on 2026-12-04; its test file is now `contracts/test/Tournament.CoverDuel.ts` and its current figures are in the root README.*
 
 | Tx | FHE ops | Gas (mock) | HCU | Depth |
 |---|---|---|---|---|
@@ -200,6 +205,8 @@ From `contracts/test/HiddenPath.ts` and `contracts/test/MarblesDuel.ts` (worst c
 - Mock debug decryption (bypasses the ACL) is `fhevm.debugger.decryptEuint(FhevmType.euint8, handle)`, not `fhevm.decryptEuint`.
 
 ## Tournament on Sepolia (2026-11-26)
+
+*First deployment, since abandoned. The addresses in this section are not the live ones.*
 
 Deployed with `npm run deploy:sepolia` (`contracts/scripts/deploy-sepolia.ts`) and exercised with `npm run smoke:sepolia` (`contracts/scripts/smoke-sepolia.ts`), both in `contracts/`. The record is `contracts/deployments/sepolia.json`. `npm run export:abi` copies it to `app/src/chain/deployments.json` and regenerates `app/src/chain/abi.ts` (`tournamentAbi`, `trapdoorFloorAbi`, `hiddenPathAbi`, `marblesDuelAbi`, all `as const`; the game ABIs include the inherited RevealQueue items).
 

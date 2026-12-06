@@ -7,10 +7,10 @@
     "npm": ">=7.0.0"
   },
   "license": "BSD-3-Clause-Clear",
-  "homepage": "https://github.com/zama-ai/fhevm-hardhat-template/README.md",
+  "homepage": "https://github.com/Evangel90/Jumble-Games#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zama-ai/fhevm-hardhat-template.git"
+    "url": "git+https://github.com/Evangel90/Jumble-Games.git"
   },
   "keywords": [
     "fhevm",
@@ -77,16 +77,13 @@
     "prettier:check": "prettier --check \"**/*.{js,json,md,sol,ts,yml}\"",
     "prettier:write": "prettier --write \"**/*.{js,json,md,sol,ts,yml}\"",
     "test": "hardhat test",
-    "test:sepolia": "hardhat test --network sepolia",
     "build:ts": "tsc --project tsconfig.json",
     "typechain": "cross-env TS_NODE_TRANSPILE_ONLY=true hardhat typechain",
     "chain": "hardhat node --network hardhat --no-deploy",
-    "deploy:localhost": "hardhat deploy --network localhost",
     "deploy:sepolia": "hardhat run scripts/deploy-sepolia.ts --network sepolia",
     "verify:sepolia": "hardhat verify --network sepolia",
     "spike:sepolia": "hardhat run scripts/spike-sepolia.ts --network sepolia",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "deploy:hardhat-deploy:sepolia": "hardhat deploy --network sepolia",
     "export:abi": "ts-node --transpile-only scripts/export-abi.ts",
     "smoke:sepolia": "hardhat run scripts/smoke-sepolia.ts --network sepolia"
   },

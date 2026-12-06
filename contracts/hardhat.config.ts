@@ -12,7 +12,6 @@ import { vars } from "hardhat/config";
 import "solidity-coverage";
 
 import "./tasks/accounts";
-import "./tasks/FHECounter";
 
 // Secrets can live in the repo-root .env (git-ignored) or contracts/.env.
 for (const file of [resolve(__dirname, "../.env"), resolve(__dirname, ".env")]) {

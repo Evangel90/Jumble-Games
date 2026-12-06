@@ -49,8 +49,8 @@ export function HowTo({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <p className="fine">
-          <b>Why it's fair:</b> every hidden thing (the floor, the path, the pouches) is fixed and encrypted with Zama's FHE before anyone
-          moves, and computed on while still encrypted. Results are decrypted with signed proofs the contract checks.
+          <b>Why it's fair:</b> the floor and the path are fixed and encrypted with Zama's FHE before anyone moves, and the finalists' moves stay
+          sealed until both are in. Everything is computed on while still encrypted, and results are decrypted with signed proofs the contract checks.
         </p>
       </div>
     </div>

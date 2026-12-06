@@ -1,32 +1,48 @@
-# React + TypeScript + Vite
+# Jumble Games app
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The game client: Vite, React 19 and TypeScript, with the 3D show in three.js through
+react-three-fiber. What the game is and how to play it are in the [root README](../README.md).
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+cd app
+npm install     # also copies the Zama SDK's encrypt worker into public/
+npm run dev     # http://localhost:5173
+npm run build   # type-check, then build to dist/
+npm run lint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Node 22 (see `.nvmrc` in the repo root).
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_SEPOLIA_RPC` | `https://ethereum-sepolia-rpc.publicnode.com` | Sepolia RPC. Set it in `app/.env.local` to an Alchemy or Infura URL for real play; the public node rate-limits and prunes old logs. |
+
+Contract addresses and ABIs are generated: `src/chain/deployments.json` and `src/chain/abi.ts` come
+from `npm run export:abi` in `contracts/`. Don't edit them by hand.
+
+## URLs
+
+| URL | View |
+|---|---|
+| `/` | Title screen: play online (Sepolia) or practice offline |
+| `/?room=N` | Join or rejoin online room N |
+| `/?practice` | Straight into offline Game 1 |
+| `/?game=2`, `/?game=3` | Offline Game 2, offline final |
+| `/?view=cast` | Cast and animation check |
+
+## Layout
+
+| Folder | Contents |
+|---|---|
+| `src/chain/` | The game wallet (`session.ts`), Zama SDK calls (`zama.ts`), transactions, the event poller (`logs.ts`, `net.ts`), one driver per game that turns chain events into show events, the transaction ledger for the end credits |
+| `src/stage/` | The Dome, the three sets (`trapdoor/`, `path/`, `duel/`), the shared broadcast camera (`broadcast.ts`), HUD, LED walls, end credits |
+| `src/audio/` | Procedural score and the commentary booth |
+| `src/front/`, `src/lobby/` | Title screen, how to play, online lobby |
+| `src/scene/characters/` | Cast loading and animation retargeting |
+| `public/` | Character models, animation clips, commentary audio |
+
+Offline practice runs the same show from a local simulation of each game; online play drives it from
+contract events. Every game camera goes through the one shared rig so the framing is the same in all
+three games.

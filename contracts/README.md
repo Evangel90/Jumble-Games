@@ -1,8 +1,20 @@
-# jumble-games-contracts
+# Jumble Games contracts
 
 Solidity contracts for Jumble Games on Zama FHEVM (Ethereum Sepolia). Built from
-[`zama-ai/fhevm-hardhat-template`](https://github.com/zama-ai/fhevm-hardhat-template) with
-`@fhevm/solidity` 0.11.1 and `@fhevm/hardhat-plugin` 0.4.2. See `../docs/ZAMA_API_NOTES.md`.
+[`zama-ai/fhevm-hardhat-template`](https://github.com/zama-ai/fhevm-hardhat-template) with `@fhevm/solidity` 0.11.1 and
+`@fhevm/hardhat-plugin` 0.4.2. The design, the fairness claims and the gas and HCU table are in the
+[root README](../README.md); verified API facts and raw measurements are in
+[`docs/ZAMA_API_NOTES.md`](../docs/ZAMA_API_NOTES.md).
+
+| File                                | What it is                                                                                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `contracts/Tournament.sol`          | Rooms, seats (a game wallet or a bot), stages, the alive set, deadlines. No encrypted state.                                                                             |
+| `contracts/lib/RevealQueue.sol`     | Shared two-transaction public decryption: queue handles, then `finalize` with a KMS proof. Replay-guarded by a per-room nonce.                                           |
+| `contracts/games/TrapdoorFloor.sol` | Game 1: encrypted 32-tile floor, public picks, second-chance wheel.                                                                                                      |
+| `contracts/games/HiddenPath.sol`    | Game 2: encrypted path, encrypted columns, private scan.                                                                                                                 |
+| `contracts/games/CoverDuel.sol`     | Game 3: sealed simultaneous moves, lives, sudden death, coin.                                                                                                            |
+| `contracts/test/*Harness.sol`       | Test-only subclasses that let a test set a known floor, path or move. Never deployed.                                                                                    |
+| `contracts/spike/RevealSpike.sol`   | The day-1 measurement contract: reveal latency, gas per FHE operation and the HCU depth limit. Kept because the numbers in the notes come from it. Not part of the game. |
 
 ## Setup (Node 22)
 
@@ -13,48 +25,40 @@ export PATH=/opt/homebrew/opt/node@22/bin:$PATH   # or: nvm use 22
 cd contracts
 npm install
 npx hardhat compile
-npx hardhat test            # mock mode; prints the RevealSpike HCU/gas table
+npx hardhat test       # mock mode: 40 tests, prints a gas and HCU table per game
 ```
 
-`contracts/spike/RevealSpike.sol` is a throwaway contract that measures the reveal flow
-(`roll` -> public decrypt -> `finalize`) and FHE op costs. `FHECounter` is the template example
-and will go once the game contracts exist.
+Mock-mode gas comes from the plugin's mock host contracts; real Sepolia gas was 2.2 to 4.1 times higher for game
+transactions. The HCU figures use the protocol's price table.
 
-Mock-mode gas comes from the plugin's mock host contracts and may differ from real Sepolia gas.
-The HCU figures use the protocol's price table.
+## Deploying to Sepolia
 
-## Sepolia spike
-
-The script deploys `RevealSpike`, or reuses one from `SPIKE_ADDRESS`. It then runs 3 rounds of
-`roll()` -> wait for the receipt -> `fhevm.publicDecrypt` through the Zama relayer (retrying with
-backoff) -> `finalize()`. It logs timestamps and gas for each step, runs `stress(40)`,
-`stress(80)`, `stressWide(80)` and `stressWide(100)`, and prints a summary with medians.
-`stress(80)` is expected to fail because it exceeds the HCU depth limit.
-
-1. **Get a key with Sepolia ETH.** Use a fresh throwaway wallet, then fund it from a faucet:
-   - https://cloud.google.com/application/web3/faucet/ethereum/sepolia
-   - https://sepolia-faucet.pk910.de (PoW)
-   - https://www.alchemy.com/faucets/ethereum-sepolia
-
-   0.05 ETH is plenty.
-2. **Set the signer and, optionally, the RPC.** Use environment variables or `npx hardhat vars set <NAME>`.
+1. **Get a key with Sepolia ETH.** Use a fresh throwaway wallet and fund it from a faucet
+   ([Google Cloud](https://cloud.google.com/application/web3/faucet/ethereum/sepolia),
+   [pk910](https://sepolia-faucet.pk910.de), [Alchemy](https://www.alchemy.com/faucets/ethereum-sepolia)). 0.05 ETH is
+   plenty; a full deploy cost under 0.0001 ETH when measured.
+2. **Set the signer and, optionally, the RPC.** Put them in the repo-root `.env` or `contracts/.env` (both git-ignored),
+   or use `npx hardhat vars set <NAME>`.
    - `PRIVATE_KEY` (with or without `0x`) or `MNEMONIC`. `PRIVATE_KEY` wins if both are set.
-   - `SEPOLIA_RPC_URL` is optional. Without it, the script uses Infura if `INFURA_API_KEY` is set,
-     and otherwise `https://ethereum-sepolia-rpc.publicnode.com`.
-   - `ZAMA_FHEVM_API_KEY` is optional, and the testnet relayer doesn't need one. The plugin reads it
-     only through `npx hardhat vars set` or the `HARDHAT_VAR_ZAMA_FHEVM_API_KEY` environment variable.
-3. **Run it:**
+   - `SEPOLIA_RPC_URL` is optional. Without it the scripts use Infura if `INFURA_API_KEY` is set, and otherwise
+     `https://ethereum-sepolia-rpc.publicnode.com`.
+3. **Deploy, then check it:**
 
    ```sh
-   export PATH=/opt/homebrew/opt/node@22/bin:$PATH
-   cd contracts
-   PRIVATE_KEY=0x... npx hardhat run scripts/spike-sepolia.ts --network sepolia
-   # or: PRIVATE_KEY=0x... npm run spike:sepolia
+   npm run deploy:sepolia   # deploys all four contracts, registers the modules,
+                            # writes deployments/sepolia.json and the app's ABI + addresses
+   npm run smoke:sepolia    # plays Game 1 and one round each of Games 3 and 2 on the live contracts
    ```
 
-   Optional settings:
-   - `SPIKE_ADDRESS=0x...` reuses a deployed spike. The script prints the address after deploying.
-   - `SPIKE_ITERATIONS=5` changes the number of rounds.
-   - `SPIKE_SKIP_STRESS=1` skips the stress runs.
+Other scripts:
 
-Never commit keys. `*.env` files are gitignored.
+| Command                                                         | What it does                                                                                                                       |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run export:abi`                                            | Regenerates `app/src/chain/abi.ts` and `app/src/chain/deployments.json`. Run after any contract change.                            |
+| `npm run spike:sepolia`                                         | Runs the `RevealSpike` measurements on Sepolia (`SPIKE_ADDRESS` reuses a deployed one, `SPIKE_ITERATIONS`, `SPIKE_SKIP_STRESS=1`). |
+| `FUND_TO=0x… npx hardhat run scripts/fund.ts --network sepolia` | Sends test ETH from the deployer to an address.                                                                                    |
+| `npx hardhat run scripts/balance.ts --network sepolia`          | Prints the deployer's balance.                                                                                                     |
+
+The smoke test takes `SMOKE_GAMES` (default `1,3,2`) and `SMOKE_BUDGET_ETH` (default `0.02`).
+
+Never commit keys.

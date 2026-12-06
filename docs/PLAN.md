@@ -13,18 +13,20 @@ Related documents:
 ```
 contracts/                 Hardhat project created from zama-ai/fhevm-hardhat-template
   contracts/
-    Tournament.sol         rooms, seats, humans vs bots, deadlines, advance(), moving between stages
+    Tournament.sol         rooms, seats, humans vs bots, deadlines, moving between stages
     lib/RevealQueue.sol    shared two-transaction public-decryption helper (replay-guarded)
     games/TrapdoorFloor.sol
     games/HiddenPath.sol
     games/CoverDuel.sol
-  test/                    mock-mode tests, one file per game plus tournament flow
-  deploy/
+    spike/RevealSpike.sol  day-1 measurement contract (not part of the game)
+  test/                    mock-mode tests, one file per game plus the tournament flow
+  scripts/                 Sepolia deploy, smoke test, ABI export
 app/                       Vite + React + TypeScript
-  src/chain/               zama sdk config, burner session key, event sync, reveal client
-  src/director/            event types, local simulator, director (event → camera/animation/light/audio cues)
-  src/scene/               stadium, stages, characters, crowd, LED walls
-  src/ui/                  broadcast HUD, lobby, "what the chain sees" panel
+  src/chain/               game wallet (session key), zama sdk, event poller, per-game chain drivers
+  src/stage/               the Dome, the three sets, shared broadcast camera, HUD, end credits
+  src/audio/               procedural score, commentary
+  src/front/, src/lobby/   title screen, how to play, online lobby
+  src/scene/characters/    cast loading and animation retargeting
 docs/
 DECISIONS.md
 README.md                  judge-facing: tables, fairness, HCU per function, how to play
@@ -78,7 +80,7 @@ Picks are public (D34), so Game 1 is the exception to the seat model above: a hu
 
 - **Game 2 path generation** runs in its own transaction at stage start: 5 rows × (random drift, clamp, min/max) ≈ 30 ops.
 - **A Game 2 round** costs about 6 ops per seat for 4 seats. That covers the move, the `ge`/`le`/`and` safety check, and bot memory with a select.
-- **Game 3 rounds** cost under 15 ops: clamp the bet, compute parity, two selects for the balance transfer, and an is-zero check.
+- **Game 3 (Cover Duel) rounds** cost 4 to 8 ops: one `rem` per choice to reduce it to a standing cover, plus random draws for a bot or a missing human, and a coin in round 12.
 - **The end-of-tournament reveal** is fetched by the browser only, split into 2048-bit chunks. It needs no transaction. Optionally one transaction can store it on-chain.
 
 ## 3. Frontend architecture
@@ -146,7 +148,20 @@ The batch re-walk is already gone (D7). A full round working on Sepolia, plus th
 
 ## 7. Open questions for the user
 
-1. ~~Team~~: answered. Solo build (D15).
-2. Approve or adjust the proposed decisions: **D4, D5, D8, D10, D12**.
-3. The visual concept in `docs/3D_EXPERIENCE.md` (Jumble Dome, faceless "Jumblers", light = known / dark = encrypted): approve or adjust.
-4. Is the Game 3 stretch goal (pouches as an ERC-7984 confidential token) still wanted? It ties us to solidity 0.11.1.
+All four original questions are answered.
+
+1. ~~Team~~: solo build (D15).
+2. ~~D4, D5, D8, D10, D12~~: all agreed; D4 was later replaced by D27.
+3. ~~Visual concept~~: agreed, with a human cast in place of the "Jumblers" (D21 to D24).
+4. ~~Pouches as an ERC-7984 token~~: no. Pouches went with Marbles Duel (D41). D19 instead agreed a confidential prize token, "Jumble Chips", to be built after all three games work on Sepolia. **Not built yet.**
+
+## 8. Status (2026-12-06)
+
+Done: all three games with mock tests, the 2026-12-04 Sepolia deploy, online rooms, practice modes, prize-giving and end credits, the READMEs with the gas and HCU table.
+
+Still open:
+
+- Game 2 bot start columns (known issue in D50); needs a contract change and a redeploy.
+- Jumble Chips prize token (D19) and gas sponsorship (D18): agreed, not built.
+- Low-graphics mode and a performance check; intro fly-through; finale replay.
+- Hosting on Vercel (D17), final deploy and playtest, video, X post, repo made public, submission (Dec 13).

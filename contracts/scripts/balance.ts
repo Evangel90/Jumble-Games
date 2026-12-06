@@ -4,4 +4,7 @@ async function main() {
   const bal = await ethers.provider.getBalance(s.address);
   console.log("deployer", s.address, "balance", ethers.formatEther(bal), "ETH");
 }
-main().catch((e) => { console.error(e.message); process.exit(1); });
+main().catch((e) => {
+  console.error(e.message);
+  process.exit(1);
+});

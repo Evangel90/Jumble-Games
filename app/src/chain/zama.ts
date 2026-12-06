@@ -89,7 +89,7 @@ export async function encryptBool(contract: Address, value: boolean) {
   return { handle: r.encryptedValues[0] as Hex, proof: r.inputProof }
 }
 
-/** Decrypt values this session key has been granted (your pouch, your scan, your column). */
+/** Decrypt values this session key has been granted (your scan, your column, your sealed move). */
 export async function decryptMine(items: { handle: Hex; contract: Address }[]) {
   const r = await retry(() => get().decryption.decryptValues(items.map((i) => ({ encryptedValue: i.handle, contractAddress: i.contract }))))
   return r as Record<string, bigint | boolean | string>

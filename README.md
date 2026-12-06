@@ -1,0 +1,242 @@
+# Jumble Games
+
+A three-game elimination tournament played inside a 3D game-show stadium, where every secret lives
+encrypted on-chain. Eight contestants enter the Dome, four survive the Trapdoor Floor, two cross the
+Hidden Path, and one wins the Cover Duel. The hidden floor, the hidden path and the finalists' sealed
+moves are FHE ciphertexts on Ethereum Sepolia, computed on with [Zama FHEVM](https://docs.zama.org)
+and opened only by threshold decryption with proofs the contracts check.
+
+Built for the Zama Developer Program, Mainnet Season 5, Confidential Gaming bounty.
+
+- **Network:** Ethereum Sepolia (chain id 11155111)
+- **Live build:** _link added at submission_
+- **Demo video:** _link added at submission_
+
+## The three games
+
+| | Game | Players | What is encrypted | What becomes public, and when |
+|---|---|---|---|---|
+| 1 | **Trapdoor Floor** | 8 → 4 | The floor: 32 tiles as one `euint32` bitmask, with fresh hidden trapdoors added every round. The second-chance wheel's random word. | After each round: only the floor bits under tiles somebody stood on, and the wheel word. The rest of the floor is never revealed. |
+| 2 | **Hidden Path** | 4 → 2 | The path (5 `euint8` rows), every player's column each round, the bots' memory, each player's scan result. | After each round: one "advanced: yes/no" bit per runner and a tie-break word. Columns are never decrypted publicly. The path is published when the game ends. |
+| 3 | **Cover Duel** | 2 → 1 | Both finalists' moves (the cover they hide behind, the cover they shoot at), a bot's moves, the tie-break coin. | Once both moves are sealed: all four choices together. Nobody, the contract included, can read a move earlier. |
+
+The rules in plain words are in the game itself (title screen → *How to play*). Every design decision
+and the reason for it is in [`DECISIONS.md`](DECISIONS.md).
+
+## How to play
+
+You need a desktop browser. Practice needs nothing else; online play needs a little Sepolia ETH.
+
+1. Open the game and choose **Practice** (offline, simulated, instant) or **Play online** (Sepolia).
+2. Online, either connect MetaMask or play as a guest.
+   - **MetaMask:** you sign one message. The game derives a *game wallet* from that signature, so the
+     same wallet gets the same game wallet on any device. One MetaMask transaction then sends it
+     0.005 Sepolia ETH. After that every move is signed silently by the game wallet, with no pop-ups.
+   - **Guest:** the game makes a local game wallet. Copy its address and fund it from a faucet.
+3. Create a room and share its link (`?room=N`), join one by link or number, or play solo against bots.
+   The host starts the room and empty seats become bots.
+4. You have 30 seconds for every move. If the clock runs out, your browser sends the choice you had
+   highlighted, or a random one.
+5. When the champion is crowned, the end credits list every transaction of the room with links to
+   Sepolia Etherscan, so the whole tournament can be checked.
+6. **Empty wallet** in the lobby sends whatever is left in the game wallet back to you.
+
+Faucets: [Google Cloud](https://cloud.google.com/application/web3/faucet/ethereum/sepolia),
+[pk910 (proof of work)](https://sepolia-faucet.pk910.de),
+[Alchemy](https://www.alchemy.com/faucets/ethereum-sepolia).
+A whole tournament costs well under 0.001 Sepolia ETH at the fees we measured.
+
+A reload resumes the game where it was: all state is on-chain, and only one tab can control a seat.
+
+## Run it locally
+
+Node 22 is required (pinned in `.nvmrc`; Hardhat does not support Node 26).
+
+```sh
+# the game
+cd app
+npm install
+npm run dev            # http://localhost:5173
+
+# the contracts
+cd contracts
+npm install
+npx hardhat test       # mock mode: 40 tests, prints gas and HCU per function
+```
+
+The app talks to the contracts recorded in `app/src/chain/deployments.json`. It uses a public
+Sepolia node by default; set `VITE_SEPOLIA_RPC` in `app/.env.local` to an Alchemy or Infura URL
+for anything beyond a quick look, because the public node rate-limits.
+
+Useful URLs: `/?practice` (offline Game 1), `/?game=2` and `/?game=3` (offline Games 2 and 3),
+`/?room=N` (join online room N).
+
+Deploying your own copy is described in [`contracts/README.md`](contracts/README.md).
+
+## Contracts on Sepolia
+
+Deployed 2026-12-04. The full record is [`contracts/deployments/sepolia.json`](contracts/deployments/sepolia.json).
+
+| Contract | Role | Address |
+|---|---|---|
+| `Tournament` | Rooms, seats, bots, stages, deadlines. Holds no encrypted state. | [`0x8F0E91412aB6d954f2BAD6a217d7de8611d3fC08`](https://sepolia.etherscan.io/address/0x8F0E91412aB6d954f2BAD6a217d7de8611d3fC08) |
+| `TrapdoorFloor` | Game 1 | [`0xE91DEF181Bb90188ce703Bf1D166907792538123`](https://sepolia.etherscan.io/address/0xE91DEF181Bb90188ce703Bf1D166907792538123) |
+| `HiddenPath` | Game 2 | [`0x16ade2A5463524334a72e63E0fCBb44eeeed6141`](https://sepolia.etherscan.io/address/0x16ade2A5463524334a72e63E0fCBb44eeeed6141) |
+| `CoverDuel` | Game 3 | [`0x0ff1a4bfbf00a182B196627D15546d7f27243A2f`](https://sepolia.etherscan.io/address/0x0ff1a4bfbf00a182B196627D15546d7f27243A2f) |
+
+## How it works
+
+```
+browser (game wallet)                    Sepolia                         Zama
+─────────────────────                    ───────                         ────
+encrypt move ───────────────► game module: FHE.fromExternal, resolve
+                              on ciphertexts, RevealQueued(handles) ───► coprocessor computes
+decryptPublicValues(handles) ◄──────────────────────────────────────── KMS: cleartexts + proof
+play the reveal
+finalize(cleartexts, proof) ► FHE.checkSignatures, apply the result,
+                              open the next round
+```
+
+- **Players call the game contracts directly.** An encrypted input's proof is bound to the contract
+  that calls `FHE.fromExternal` and to the transaction sender, so moves go straight to the game
+  module from the game wallet. `Tournament` only keeps the books, and only the current stage's
+  module can change a room.
+- **One round is two transactions.** The last player's move (or `advance()` after the deadline)
+  resolves the round on ciphertexts and queues the result handles for public decryption. Any browser
+  then fetches the KMS-signed cleartexts and sends `finalize`, which verifies the proof with
+  `FHE.checkSignatures`, applies the result and opens the next round in the same transaction.
+- **`RevealQueue`** (`contracts/contracts/lib/RevealQueue.sol`) is the shared helper for that flow.
+  Each reveal has a per-room nonce that finalizes once, so a proof can't be replayed, and the proof
+  is bound to the stored handles in order, so cleartexts can't be swapped.
+- **No backend.** Each browser rebuilds the room from contract events. Any seated browser can send
+  `finalize` or `advance`, so one stuck client never blocks a room, and a player who never comes back
+  gets a random move at the deadline.
+- **The reveal is played as soon as the proof arrives.** The browser shows the result when the relayer
+  returns the signed decryption; the on-chain `finalize` follows in the background. Every wait is
+  covered by the show (suspense scenes, set changes), never a bare spinner.
+
+### Where Zama does the work
+
+| | Encrypted randomness | Encrypted inputs | Computed on ciphertexts | Private (user) decryption | Public decryption with proof |
+|---|---|---|---|---|---|
+| Trapdoor Floor | trapdoors, wheel | – (picks are public: a tile says nothing about the floor) | `floor AND occupiedTiles` | – | verdict, wheel |
+| Hidden Path | path, bot steps, tie-break, missed moves | column, scan target | band check per step, bot memory update | your scan result, your own column | advanced bits, tie-break; the path at the end |
+| Cover Duel | bot moves, missed moves, coin | hide and shoot, sealed together | reduce each choice to a standing cover | your own sealed move | all four choices, coin |
+
+## Fairness: what we claim and what we don't
+
+**What the contracts guarantee**
+
+- The floor and the path are drawn inside the contract from Zama's encrypted randomness before any
+  move, are never overwritten by anything a player sends, and nobody holds a decryption right to
+  them. A test asserts that no seat and no outsider can decrypt the floor, the path or another
+  player's column.
+- In the Cover Duel a move is an encrypted input. It stays sealed until both finalists have sealed
+  (or the deadline has passed), it can be changed only until the round resolves, it can't be
+  withheld after that, and both are revealed in one batch.
+  A bot's move is drawn from encrypted randomness in the resolve, so there is nothing to see early.
+- Every public result is a KMS-signed decryption that the contract verifies before applying it.
+  Anyone may submit it, nobody can forge it, and it applies once.
+- A player who stops responding can't freeze a room or gain from stalling: after the deadline anyone
+  can call `advance()` and the missing move is drawn at random.
+
+**What we don't claim**
+
+- **Zama's randomness is not a VRF.** A draw can't be verified by a player the way a VRF output can.
+  It is produced by the coprocessor from a public seed, and seeing the cleartext early would take a
+  colluding threshold of the KMS. We rely on that trust assumption and say so.
+- **The untouched part of the Game 1 floor is never opened.** Only tiles somebody stood on are
+  revealed, so a full after-the-fact audit of the floor is not available. The Game 2 path is
+  published when Game 2 ends and can be checked against every round's results.
+- **Game 1 bots are placed from public block randomness**, not encrypted randomness. A bot can't see
+  the floor either, so its tile carries no secret, but a block proposer could in principle influence
+  where bots stand.
+- **Game 3 moves become public every round.** Zama's role there is commitment: simultaneous sealed
+  moves with no commit-reveal round trip and no way to back out.
+
+**Known issue.** In Game 2 the bots start by guessing columns 2 to 4. When the first safe band is
+columns 5 to 7 (about one game in six) no bot leaves row 0, which makes that game easier for humans.
+The fix needs a contract redeploy and is not in the deployed version.
+
+## Gas and HCU per function
+
+Measured in mock mode with `fhevm.computeTransactionHCU` by the test suite (`npx hardhat test` prints
+these tables), worst case seen per label. The protocol limits are 20,000,000 HCU per transaction and
+5,000,000 HCU of sequential depth; the depth limit is the one that binds, so every resolve works in
+wide, shallow lanes.
+
+| Transaction | FHE ops | Gas (mock) | HCU | HCU depth |
+|---|---|---|---|---|
+| **Game 1** `createPracticeRoom(1)`, includes opening round 1 | 5 | 419,411 | 136,000 | 88,000 |
+| `pick()`, last human → resolve | 2 | 295,409 | 56,000 | 32,000 |
+| `advance()`, auto-pick + resolve | 2 | 301,853 | 56,000 | 32,000 |
+| `finalize()` → opens round 2 | 6 | 317,152 | 168,000 | 120,000 |
+| `finalize()` → opens round 3+ | 4 | 306,640 | 112,000 | 88,000 |
+| `finalize()` → opens round 3+ and resolves a bots-only round | 6 | 428,191 | 168,000 | 120,000 |
+| `finalize()` → Game 1 ends, Game 2 starts (path + 2 bot memories) | 28 | 779,270 | 3,695,064 | 1,843,000 |
+| `finalize()` → Game 1 ends, Game 2 starts and resolves a bots-only round | 72 | 1,509,110 | 7,363,256 | 1,843,000 |
+| **Game 2** `createPracticeRoom(2)`, path + bot memory | 29 | 832,117 | 3,695,096 | 1,843,000 |
+| `step()`, last human → resolve (3 bots) | 37 | 815,006 | 2,946,128 | 912,032 |
+| `advance()`, random column + resolve (3 bots) | 38 | 713,525 | 2,969,128 | 912,032 |
+| `scan()` | 2 | 233,882 | 149,000 | 149,000 |
+| `finalize()` → opens the next round | 0 | 150,714 | 0 | 0 |
+| `finalize()` → opens and resolves a bots-only round (4 bots) | 42 | 784,785 | 3,668,128 | 944,032 |
+| `finalize()` → Game 2 ends, path published, Game 3 starts | 0 | 375,728 | 0 | 0 |
+| **Game 3** `createPracticeRoom(3)`, opens round 1 | 0 | 297,417 | 0 | 0 |
+| `move()`, last human → resolve (two humans) | 4 | 719,477 | 1,760,000 | 440,000 |
+| `move()`, human vs bot → resolve | 6 | 731,434 | 1,806,000 | 463,000 |
+| `move()`, last human → resolve, coin round | 4 | 807,988 | 1,779,000 | 440,000 |
+| `advance()`, random move for one human + resolve | 6 | 478,174 | 1,806,000 | 463,000 |
+| `finalize()` → opens and resolves a bot-vs-bot round | 8 | 470,340 | 1,852,000 | 463,000 |
+
+The heaviest transaction uses 37% of the HCU limit and 37% of the depth limit.
+
+**On real Sepolia.** HCU follows the protocol's price table and should match. Gas is higher: on our
+first Sepolia deployment the same game transactions cost 2.2 to 4.1 times their mock gas, which comes
+from Sepolia's pricing of new storage slots and not from FHE. One reveal step (move mined, decryption
+ready, `finalize` mined) took about 20 seconds at the median; a Cover Duel round on the current
+deployment took 16.6 s to mine, 4.2 s to decrypt and 6.4 s to finalize. The raw numbers are in
+[`docs/ZAMA_API_NOTES.md`](docs/ZAMA_API_NOTES.md).
+
+## Tests
+
+`npx hardhat test` in `contracts/` runs 40 mock-mode tests: full games to the right number of
+survivors, the second-chance wheel, shared tiles, deadlines and `advance()`, sealed moves, sudden
+death and the coin, a whole tournament played by bots only, access control on every ciphertext, and
+rejected duplicate, stale and forged `finalize` calls. `npm run smoke:sepolia` plays a round of each
+game against the live deployment.
+
+## Repository
+
+```
+app/          the game: Vite + React + TypeScript, react-three-fiber
+  src/chain/    session (game wallet), Zama SDK, event poller, per-game chain drivers
+  src/stage/    the Dome, the three sets, shared broadcast camera, HUD, end credits
+  src/audio/    procedural score (Tone.js) and the commentary booth
+  src/front/    title screen, how to play
+  src/lobby/    online lobby and rooms
+contracts/    Hardhat project (from zama-ai/fhevm-hardhat-template)
+  contracts/    Tournament, lib/RevealQueue, games/{TrapdoorFloor,HiddenPath,CoverDuel}
+  test/         mock-mode tests, with gas and HCU tables
+  scripts/      Sepolia deploy, smoke test, ABI export
+docs/         build plan, verified Zama API notes, 3D direction, cast, voice script
+tools/        scripts that build the cast and the commentary audio
+DECISIONS.md  every decision, dated, with the reason
+```
+
+## Stack
+
+- Contracts: Solidity 0.8.27, `@fhevm/solidity` 0.11.1, `@fhevm/hardhat-plugin` 0.4.2.
+- Frontend: `@zama-fhe/sdk` 3.8.0, viem, React 19, three.js with react-three-fiber, Tone.js, zustand.
+
+## Credits and assets
+
+Everything on screen is original to this project: no names, sets, costumes or music from any existing
+show.
+
+- **Contestants:** eight fictional people built by script with MakeHuman (MPFB2 in Blender) from CC0
+  assets. See [`docs/CASTING.md`](docs/CASTING.md).
+- **Host model and motion clips:** Mixamo.
+- **Music:** generated in code with Tone.js; no samples.
+- **Commentary voices:** generated locally with Kokoro (Apache-2.0).
+- **Contracts template:** `zama-ai/fhevm-hardhat-template` (BSD-3-Clause-Clear, see `contracts/LICENSE`).

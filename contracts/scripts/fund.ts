@@ -6,7 +6,11 @@ async function main() {
   const to = process.env.FUND_TO;
   if (!to || !ethers.isAddress(to)) throw new Error("Set FUND_TO to an address");
   const [signer] = await ethers.getSigners();
-  const tx = await signer.sendTransaction({ to, value: ethers.parseEther(process.env.FUND_ETH ?? "0.004"), ...(await fees()) });
+  const tx = await signer.sendTransaction({
+    to,
+    value: ethers.parseEther(process.env.FUND_ETH ?? "0.004"),
+    ...(await fees()),
+  });
   await tx.wait();
   console.log(`sent to ${to}; balance ${ethers.formatEther(await ethers.provider.getBalance(to))} ETH`);
 }
