@@ -1,0 +1,9 @@
+# Only app/ is built on Vercel
+/contracts
+/assets-src
+/tools
+/docs
+**/node_modules
+/app/dist
+.env
+.env.*
