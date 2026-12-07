@@ -16,7 +16,7 @@ let unsub: (() => void) | null = null
 let unsave: (() => void) | null = null
 let restoreTimer = 0
 
-/** Your private knowledge (trail, misses, scan) lives only in this browser: keep it across reloads. */
+/** Your private knowledge (trail, misses, hints) lives only in this browser: keep it across reloads. */
 const memoKey = () => `jumble.path.${String(useNet.getState().roomId)}.${ME}`
 function restoreMemo() {
   try {
@@ -38,7 +38,7 @@ function saveMemo() {
 }
 let q: ShowQueue | null = null
 
-type Kind = 'open' | 'stepped' | 'scanned' | 'resolved' | 'revealed'
+type Kind = 'open' | 'stepped' | 'resolved' | 'revealed'
 const kinds = new WeakMap<QueueItem, Kind>()
 
 function ready(item: QueueItem) {
@@ -102,6 +102,11 @@ async function recoverMyStep() {
   }
 }
 
+const wheelOf = (ev: RoomEvent[]) => {
+  const spun = ev.find((e) => e.name === 'WheelSpun')
+  return spun ? (spun.args.winners as readonly unknown[]).map(num) : undefined
+}
+
 function onGroups(groups: RoomEvent[][]) {
   for (const g of groups) {
     const ev = g.filter((e) => e.source === 'path')
@@ -113,7 +118,14 @@ function onGroups(groups: RoomEvent[][]) {
       const rows = (a.rows as readonly unknown[]).map(num)
       push('revealed', {
         round: num(a.round),
-        apply: () => P().netRevealed({ advanced: bits(num(a.advanced)), rows, advancing: over ? seatsOf(num(over.args.advancing)) : null }),
+        apply: () =>
+          P().netRevealed({
+            advanced: bits(num(a.advanced)),
+            rows,
+            advancing: over ? seatsOf(num(over.args.advancing)) : null,
+            // The tie-break wheel, if the contract spun it: its winners in spin order.
+            wheel: wheelOf(ev),
+          }),
       })
     }
     for (const e of ev) {
@@ -141,9 +153,6 @@ function onGroups(groups: RoomEvent[][]) {
       } else if (e.name === 'Hinted') {
         // Yours alone: decrypt it now, show it when (and only if) your pillar crumbles.
         if (num(a.seat) === ME) void readHint(num(a.round), a.hint as Hex)
-      } else if (e.name === 'Scanned') {
-        // Public fact only (who scanned); the result is theirs alone.
-        P().netScanned(num(a.seat))
       } else if (e.name === 'RoundResolved') {
         push('resolved', { round: num(a.round), apply: () => P().netResolved() })
       } else if (e.name === 'PathPublished') {
@@ -161,17 +170,16 @@ async function snapshot() {
   const phase = num(g[0])
   const round = num(g[1])
   const runners = seatsOf(num(g[2]))
-  const rows = (g[8] as readonly unknown[]).map(num)
-  const scanned = num(g[7])
+  const rows = (g[7] as readonly unknown[]).map(num)
   usePath.setState({ runners })
   const crossed = num(g[4])
   const st = Array.from({ length: 8 }, (_, s) => runners.includes(s) && rows[s] < 5 && !(crossed & (1 << s)))
   if (phase === 1) {
-    push('open', { round, open: true, apply: () => (usePath.setState({ scanUsed: bits(scanned) }), P().netOpen({ round, deadline: room.deadline, stepping: st, rows, instant: true })) })
+    push('open', { round, open: true, apply: () => (P().netOpen({ round, deadline: room.deadline, stepping: st, rows, instant: true })) })
     const submitted = num(g[6])
     for (const s of seatsOf(submitted)) push('stepped', { round, apply: () => P().netStepped(s) })
   } else if (phase === 2) {
-    push('open', { round, open: true, apply: () => (usePath.setState({ scanUsed: bits(scanned) }), P().netOpen({ round, deadline: 0, stepping: st, rows, instant: true })) })
+    push('open', { round, open: true, apply: () => (P().netOpen({ round, deadline: 0, stepping: st, rows, instant: true })) })
     push('resolved', { round, apply: () => P().netResolved() })
   }
 }
@@ -184,13 +192,6 @@ export async function startPathDriver() {
   pathHooks.step = async (col) => {
     const enc = await encryptU8(ADDR.path, col)
     await send({ address: ADDR.path, abi, functionName: 'step', args: [id(), enc.handle, enc.proof] })
-  }
-  pathHooks.scan = async (row, col) => {
-    const enc = await encryptU8(ADDR.path, col)
-    await send({ address: ADDR.path, abi, functionName: 'scan', args: [id(), row, enc.handle, enc.proof] })
-    const h = (await publicClient.readContract({ address: ADDR.path, abi, functionName: 'scanHandle', args: [id(), ME] })) as Hex
-    const r = await decryptMine([{ handle: h, contract: ADDR.path }])
-    return Boolean(r[h])
   }
   q = new ShowQueue(() => P().round, ready)
   await snapshot()
@@ -214,5 +215,4 @@ export function stopPathDriver() {
   unsave = null
   q?.stop()
   pathHooks.step = null
-  pathHooks.scan = null
 }

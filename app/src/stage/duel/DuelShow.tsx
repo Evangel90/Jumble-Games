@@ -48,6 +48,9 @@ export function DuelShow() {
     score.setPhase(MUSIC[s0.phase], s0.phaseLength)
 
     const unsub = useDuel.subscribe((s, prev) => {
+      // The clock ran out on you: say so before anything else.
+      // (A beat later: the round usually moves on in the same instant, and a phase change drops queued lines.)
+      if (s.timedOut && !prev.timedOut) window.setTimeout(() => say(s.timedOut === 'kept' ? 'youTimeUpKept' : 'youTimeUpPicked', {}, { maxWait: 2 }), 60)
       if (s.phase === prev.phase) {
         if (s.phase === 'choosing') {
           s.locked.forEach((l, seat) => {
@@ -93,7 +96,7 @@ export function DuelShow() {
           break
         }
         case 'stepping':
-          say('p3sealed', {}, { maxWait: 2 })
+          if (!s.timedOut) say('p3sealed', {}, { maxWait: 2 })
           break
         case 'checking':
           later(0.3, () => chatter(s.phaseLength - 0.6))

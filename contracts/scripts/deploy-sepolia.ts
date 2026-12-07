@@ -17,8 +17,8 @@ import { assertRealNetwork, fees, log, paid, waitReceipt } from "./lib/sepolia";
 // (app/src/stage/clock.ts), so this window is only a safety net for a player whose browser is gone.
 // It opens inside `finalize`, while browsers still play the last reveal, so it must cover:
 //   the longest reveal + 30 s to choose + 20 s for the move to land.
-// Longest reveals: Trapdoor ~55 s (8 verdicts, the wheel, results), Hidden Path ~21 s plus a scan that
-// runs over (~20 s), Cover Duel ~15 s.
+// Longest reveals: Trapdoor ~55 s (8 verdicts, the wheel, results), Hidden Path ~21 s (its window keeps
+// 20 s of slack for the tie-break wheel), Cover Duel ~15 s.
 const TRAPDOOR_ROUND_SECONDS = 105;
 const HIDDEN_PATH_ROUND_SECONDS = 90;
 const COVER_DUEL_ROUND_SECONDS = 65;

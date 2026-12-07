@@ -1572,17 +1572,6 @@ export const hiddenPathAbi = [
   {
     "inputs": [
       {
-        "internalType": "uint8",
-        "name": "row",
-        "type": "uint8"
-      }
-    ],
-    "name": "BadRow",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
         "internalType": "uint256",
         "name": "roomId",
         "type": "uint256"
@@ -1610,17 +1599,6 @@ export const hiddenPathAbi = [
       }
     ],
     "name": "NotActiveHuman",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      }
-    ],
-    "name": "NotLive",
     "type": "error"
   },
   {
@@ -1675,22 +1653,6 @@ export const hiddenPathAbi = [
       }
     ],
     "name": "RevealStillPending",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint8",
-        "name": "seat",
-        "type": "uint8"
-      }
-    ],
-    "name": "ScanUsed",
     "type": "error"
   },
   {
@@ -1997,37 +1959,6 @@ export const hiddenPathAbi = [
       {
         "indexed": false,
         "internalType": "uint8",
-        "name": "seat",
-        "type": "uint8"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint8",
-        "name": "row",
-        "type": "uint8"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "result",
-        "type": "bytes32"
-      }
-    ],
-    "name": "Scanned",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint8",
         "name": "round",
         "type": "uint8"
       },
@@ -2288,11 +2219,6 @@ export const hiddenPathAbi = [
         "type": "uint8"
       },
       {
-        "internalType": "uint8",
-        "name": "scanned",
-        "type": "uint8"
-      },
-      {
         "internalType": "uint8[8]",
         "name": "rows",
         "type": "uint8[8]"
@@ -2418,58 +2344,6 @@ export const hiddenPathAbi = [
         "internalType": "uint64",
         "name": "",
         "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint8",
-        "name": "row",
-        "type": "uint8"
-      },
-      {
-        "internalType": "externalEuint8",
-        "name": "column",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "bytes",
-        "name": "proof",
-        "type": "bytes"
-      }
-    ],
-    "name": "scan",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "roomId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint8",
-        "name": "seat",
-        "type": "uint8"
-      }
-    ],
-    "name": "scanHandle",
-    "outputs": [
-      {
-        "internalType": "ebool",
-        "name": "",
-        "type": "bytes32"
       }
     ],
     "stateMutability": "view",

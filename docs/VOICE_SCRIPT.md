@@ -6,7 +6,7 @@ The commentary is a football-style two-person booth:
 
 The voices are **generated** with Kokoro, an open-source text-to-speech model (Apache-2.0), by `tools/audio/make_voice.py`. The demo video's narration is a real person (see the brief). Players can switch the commentary voice off with **V**; captions stay on.
 
-There are 356 lines in total. This file is generated from `app/src/audio/lines.ts`.
+There are 406 lines in total. This file is generated from `app/src/audio/lines.ts`.
 
 | Who | Key | Line |
 |---|---|---|
@@ -77,6 +77,10 @@ There are 356 lines in total. This file is generated from `app/src/audio/lines.t
 | Max | `bumped.1.priya` | Priya got there first! Find another tile! |
 | Max | `bumped.1.marcus` | Marcus got there first! Find another tile! |
 | Max | `bumped.1.lena` | Lena got there first! Find another tile! |
+| Max | `you.timeup.kept.1` | Time's up! Your selection is sealed, just as you left it! |
+| Max | `you.timeup.kept.2` | That's time! Your choice goes in exactly as it stands! |
+| Max | `you.timeup.picked.1` | Time's up! You hadn't chosen, so a move has been picked for you! |
+| Max | `you.timeup.picked.2` | That's time, and no choice from you! One is made for you! |
 | Max | `ten.1` | Ten seconds! Ten seconds to go! Get it locked in! |
 | Max | `lock.1` | That's it! Everybody's locked in! And the lights go... OUT! |
 | Max | `lock.2` | Time's up! Everybody's committed! Kill the lights! |
@@ -226,24 +230,48 @@ There are 356 lines in total. This file is generated from `app/src/audio/lines.t
 | Max | `p2.sent.2.priya` | Priya has made a move! |
 | Max | `p2.sent.2.marcus` | Marcus has made a move! |
 | Max | `p2.sent.2.lena` | Lena has made a move! |
-| Max | `p2.scan.1.dami` | Dami uses the scan! A private look at one pillar! |
-| Max | `p2.scan.1.rosa` | Rosa uses the scan! A private look at one pillar! |
-| Max | `p2.scan.1.kenji` | Kenji uses the scan! A private look at one pillar! |
-| Max | `p2.scan.1.aisha` | Aisha uses the scan! A private look at one pillar! |
-| Max | `p2.scan.1.bjorn` | Bjorn uses the scan! A private look at one pillar! |
-| Max | `p2.scan.1.priya` | Priya uses the scan! A private look at one pillar! |
-| Max | `p2.scan.1.marcus` | Marcus uses the scan! A private look at one pillar! |
-| Max | `p2.scan.1.lena` | Lena uses the scan! A private look at one pillar! |
-| Max | `p2.you.scan` | You're scanning! Only you will see the answer! |
-| Nia | `p2.scan.safe` | That pillar's safe. And only you know it. |
-| Nia | `p2.scan.bad` | Not that one! Good thing you looked first. |
 | Max | `p2.lock.1` | All the steps are in! Into the fog they go! |
 | Max | `p2.lock.2` | Everyone's committed! Hold your breath! |
 | Nia | `p2.check.co.1` | Right now the contract compares every encrypted column with the encrypted path. It never learns where anyone stepped. |
 | Nia | `p2.check.co.2` | In a moment the network decrypts just four answers. Did each player move up? Yes or no. |
 | Nia | `p2.check.co.3` | The columns stay secret until the very end of the game. |
+| Nia | `p2.check.co.4` | Every column left its player's browser already encrypted. The chain is working on numbers it cannot read. |
+| Nia | `p2.check.co.5` | The answer is being opened by a network of key holders. No single one of them could decrypt it alone. |
+| Nia | `p2.check.co.6` | And anyone who falls gets a private hint. Left or right. Sealed for that one player. |
+| Nia | `p2.check.co.7` | Nothing about the path leaks here. One bit per player comes out. Moved up, or didn't. |
+| Nia | `p2.check.co.8` | This wait is what makes it fair, Max. The check runs on-chain, in the open, on encrypted values. |
 | Max | `p2.check.1` | Hold on to your seats! |
 | Max | `p2.check.2` | The pillars are straining! |
+| Max | `p2.check.3` | Nobody move! The pillars are deciding! |
+| Max | `p2.check.4` | Look at that drop! You would not catch me out there! |
+| Max | `p2.check.5` | The whole Dome is holding its breath! |
+| Max | `p2.check.6` | Any second now! Which pillars hold? |
+| Max | `p2.wait.rival.1.dami` | There's Dami, out on a pillar and not daring to look down! |
+| Max | `p2.wait.rival.1.rosa` | There's Rosa, out on a pillar and not daring to look down! |
+| Max | `p2.wait.rival.1.kenji` | There's Kenji, out on a pillar and not daring to look down! |
+| Max | `p2.wait.rival.1.aisha` | There's Aisha, out on a pillar and not daring to look down! |
+| Max | `p2.wait.rival.1.bjorn` | There's Bjorn, out on a pillar and not daring to look down! |
+| Max | `p2.wait.rival.1.priya` | There's Priya, out on a pillar and not daring to look down! |
+| Max | `p2.wait.rival.1.marcus` | There's Marcus, out on a pillar and not daring to look down! |
+| Max | `p2.wait.rival.1.lena` | There's Lena, out on a pillar and not daring to look down! |
+| Max | `p2.wait.rival.2.dami` | Dami looks calm out there. Confidence, or a very good poker face? |
+| Max | `p2.wait.rival.2.rosa` | Rosa looks calm out there. Confidence, or a very good poker face? |
+| Max | `p2.wait.rival.2.kenji` | Kenji looks calm out there. Confidence, or a very good poker face? |
+| Max | `p2.wait.rival.2.aisha` | Aisha looks calm out there. Confidence, or a very good poker face? |
+| Max | `p2.wait.rival.2.bjorn` | Bjorn looks calm out there. Confidence, or a very good poker face? |
+| Max | `p2.wait.rival.2.priya` | Priya looks calm out there. Confidence, or a very good poker face? |
+| Max | `p2.wait.rival.2.marcus` | Marcus looks calm out there. Confidence, or a very good poker face? |
+| Max | `p2.wait.rival.2.lena` | Lena looks calm out there. Confidence, or a very good poker face? |
+| Nia | `p2.wait.rival.4.dami` | Only Dami knows which pillar Dami picked. Whether it holds, nobody knows yet. Not even Dami. |
+| Nia | `p2.wait.rival.4.rosa` | Only Rosa knows which pillar Rosa picked. Whether it holds, nobody knows yet. Not even Rosa. |
+| Nia | `p2.wait.rival.4.kenji` | Only Kenji knows which pillar Kenji picked. Whether it holds, nobody knows yet. Not even Kenji. |
+| Nia | `p2.wait.rival.4.aisha` | Only Aisha knows which pillar Aisha picked. Whether it holds, nobody knows yet. Not even Aisha. |
+| Nia | `p2.wait.rival.4.bjorn` | Only Bjorn knows which pillar Bjorn picked. Whether it holds, nobody knows yet. Not even Bjorn. |
+| Nia | `p2.wait.rival.4.priya` | Only Priya knows which pillar Priya picked. Whether it holds, nobody knows yet. Not even Priya. |
+| Nia | `p2.wait.rival.4.marcus` | Only Marcus knows which pillar Marcus picked. Whether it holds, nobody knows yet. Not even Marcus. |
+| Nia | `p2.wait.rival.4.lena` | Only Lena knows which pillar Lena picked. Whether it holds, nobody knows yet. Not even Lena. |
+| Nia | `p2.you.jumped.1` | You're out there. Your column was encrypted before it ever left your screen. |
+| Nia | `p2.you.jumped.2` | That's your step, sealed. Nobody else can see which pillar you chose. |
 | Max | `p2.adv.1.dami` | Dami finds solid ground! |
 | Max | `p2.adv.1.rosa` | Rosa finds solid ground! |
 | Max | `p2.adv.1.kenji` | Kenji finds solid ground! |
@@ -302,6 +330,28 @@ There are 356 lines in total. This file is generated from `app/src/audio/lines.t
 | Nia | `p2.results.co.2` | Every miss is a clue, but only for the player who made it. |
 | Nia | `p2.results.co.3` | Each fall came with a private hint. The contract worked it out on encrypted numbers, and only that player can open it. |
 | Max | `p2.over.2` | That's the Hidden Path done! Two players go through to the final, the Cover Duel! |
+| Max | `p2.wheel.1` | We have a tie for the final! It goes to the wheel! |
+| Max | `p2.wheel.2` | Level for the last place! Bring out the wheel! |
+| Max | `p2.wheel.win.1.dami` | It lands on Dami! Dami is in the final! |
+| Max | `p2.wheel.win.1.rosa` | It lands on Rosa! Rosa is in the final! |
+| Max | `p2.wheel.win.1.kenji` | It lands on Kenji! Kenji is in the final! |
+| Max | `p2.wheel.win.1.aisha` | It lands on Aisha! Aisha is in the final! |
+| Max | `p2.wheel.win.1.bjorn` | It lands on Bjorn! Bjorn is in the final! |
+| Max | `p2.wheel.win.1.priya` | It lands on Priya! Priya is in the final! |
+| Max | `p2.wheel.win.1.marcus` | It lands on Marcus! Marcus is in the final! |
+| Max | `p2.wheel.win.1.lena` | It lands on Lena! Lena is in the final! |
+| Max | `p2.wheel.win.2.dami` | The wheel picks Dami! Through to the final! |
+| Max | `p2.wheel.win.2.rosa` | The wheel picks Rosa! Through to the final! |
+| Max | `p2.wheel.win.2.kenji` | The wheel picks Kenji! Through to the final! |
+| Max | `p2.wheel.win.2.aisha` | The wheel picks Aisha! Through to the final! |
+| Max | `p2.wheel.win.2.bjorn` | The wheel picks Bjorn! Through to the final! |
+| Max | `p2.wheel.win.2.priya` | The wheel picks Priya! Through to the final! |
+| Max | `p2.wheel.win.2.marcus` | The wheel picks Marcus! Through to the final! |
+| Max | `p2.wheel.win.2.lena` | The wheel picks Lena! Through to the final! |
+| Max | `p2.you.wheel` | It's YOU! The wheel puts you in the final! |
+| Nia | `p2.tie.co.2` | More players made it than there were places left. So the last place went to the wheel, and the wheel only shows encrypted randomness drawn on-chain. Nobody could see it coming, and nobody could steer it. |
+| Nia | `p2.cap.tie.co.2` | The rounds were up, with runners level on distance for the last place. So it went to the wheel, and the wheel only shows encrypted randomness drawn on-chain. Nobody could steer it. |
+| Nia | `p2.cap.co.1` | The rounds are up. From here it goes on distance. Whoever got furthest along the path takes the open place. |
 | Max | `p2.you.through` | And you're in the final! Game three awaits! |
 | Max | `p2.you.out` | So close! That's the end of the road for you. |
 | Nia | `p2.over.co.1` | And now the path can be revealed. It was fixed from the very first step, and it never changed. |

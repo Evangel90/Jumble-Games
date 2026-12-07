@@ -3,8 +3,10 @@ import { score } from '../../audio/score'
 import { CaptionBar, ChainList, SoundToggle, TAP, Timer, useTicker } from '../Hud'
 import { SeatGlyph } from '../SeatGlyph'
 import { useShow } from '../show'
+import { PathWheel } from '../Wheel'
 import { CAST, ME } from '../trapdoor/round'
-import { PROWS, ROUND_CAP, key, myOdds, scanMinLeft, usePath } from './path'
+import { PROWS, ROUND_CAP, howDecided, jumped, key, myOdds, usePath } from './path'
+import { timeUpText } from '../clock'
 
 function Roster() {
   const st = usePath()
@@ -75,11 +77,54 @@ async function enter() {
   usePath.getState().ready()
 }
 
+const names = (seats: number[]) => {
+  const n = seats.map((s) => (s === ME ? 'you' : CAST[s].name))
+  return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : (n[0] ?? '')
+}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** Why these two go through: said plainly, so a tie is never a mystery. */
+function HowDecided() {
+  const st = usePath()
+  if (!st.advancing) return null
+  const d = howDecided(st, st.advancing)
+  const draw = st.online ? 'the wheel (encrypted randomness drawn on-chain)' : 'the wheel'
+  const place = (n: number) => (n === 1 ? 'the last place' : `${n} places`)
+  switch (d.kind) {
+    case 'first':
+      return (
+        <>
+          <b>How it was decided:</b> the first two runners across go through.
+        </>
+      )
+    case 'draw':
+      return (
+        <>
+          <b>How it was decided:</b> {names(d.tied)} crossed in the same round with only {place(d.places)} left, so {draw} chose.{' '}
+          <b>{cap(names(d.won))}</b> {d.won.includes(ME) || d.won.length > 1 ? 'go' : 'goes'} through.
+        </>
+      )
+    case 'cap':
+      return (
+        <>
+          <b>How it was decided:</b> the {ROUND_CAP} rounds are up, so the runners furthest along take the open places.
+        </>
+      )
+    case 'capDraw':
+      return (
+        <>
+          <b>How it was decided:</b> the {ROUND_CAP} rounds are up. {cap(names(d.tied))} were level on row {d.row} for {place(d.places)}, so{' '}
+          {draw} chose. <b>{cap(names(d.won))}</b> {d.won.includes(ME) || d.won.length > 1 ? 'go' : 'goes'} through.
+        </>
+      )
+  }
+}
+
 export function PathHud() {
   const st = usePath()
   const carriedOver = useShow((s) => s.carriedOver)
   const { active, progress } = useProgress()
-  useTicker(st.phase === 'choosing' || !!st.scanning)
+  useTicker(st.phase === 'choosing')
   const myRow = st.row[ME]
   const playing = myRow >= 0 && myRow < PROWS
   const across = myRow >= PROWS
@@ -89,7 +134,6 @@ export function PathHud() {
   // Your latest hint, if it is about the row you're still on.
   const miss = st.lastMiss && st.lastMiss.row === myRow ? st.known.get(key(myRow, st.lastMiss.col)) : undefined
   const hint = miss === 'left' || miss === 'right' ? { side: miss, col: st.lastMiss!.col } : null
-  const canScan = !st.scanUsed[ME] && st.myPick !== null && !st.scanning && left >= scanMinLeft(st.online)
 
   return (
     <div className="hud">
@@ -101,7 +145,7 @@ export function PathHud() {
           </div>
           {st.loaded && !active ? (
             <button className="cta enter" onClick={enter}>
-              Enter the Dome
+              Enter the game
             </button>
           ) : (
             <div className="brand-sub">Building the Hidden Path · {Math.round(progress)}%</div>
@@ -127,6 +171,7 @@ export function PathHud() {
       <ChainList chain={st.chain} />
       {st.phase !== 'loading' && <SoundToggle />}
       <LowerThird />
+      <PathWheel />
 
       <div className="bottom-stack">
         <CaptionBar />
@@ -140,24 +185,18 @@ export function PathHud() {
             (playing ? (
               <>
                 <div className="prompt">
-                  {st.locked[ME] ? (
+                  {st.timedOut && jumped(st) ? (
+                    <>
+                      <b>Time's up.</b> {timeUpText(st.timedOut)}
+                    </>
+                  ) : st.locked[ME] ? (
                     <>
                       <b>You've jumped.</b> You're on your pillar; it holds until the chain decides. Waiting for the others.
                     </>
-                  ) : st.scanning ? (
+                  ) : st.sending ? (
                     <>
-                      <b>Scanning…</b> The chain checks that pillar and decrypts the answer for you alone.
+                      <b>You've jumped.</b> Your column is being encrypted and sent; nobody else will see which pillar it is.
                     </>
-                  ) : st.lastScan ? (
-                    st.lastScan.safe ? (
-                      <>
-                        <b>Scan: that pillar is safe.</b> Only you know. Step on it?
-                      </>
-                    ) : (
-                      <>
-                        <b>Scan: that pillar would crumble.</b> Pick another one. Only you know this.
-                      </>
-                    )
                   ) : focus !== null ? (
                     <>
                       <b>
@@ -183,16 +222,8 @@ export function PathHud() {
                   )}
                   <Timer left={left} />
                 </div>
-                <button
-                  className="cta ghost"
-                  disabled={!canScan || st.locked[ME]}
-                  title="Once per game: privately test the selected pillar without stepping on it"
-                  onClick={st.scan}
-                >
-                  {st.scanUsed[ME] ? (st.scanning ? 'Scanning…' : 'Scan used') : 'Scan it (1 left)'}
-                </button>
-                <button className="cta" disabled={st.myPick === null || st.locked[ME] || !!st.scanning || st.sending} onClick={st.lockIn}>
-                  {st.locked[ME] ? 'On your pillar…' : st.sending ? 'Encrypting & sending…' : st.myPick === null ? `${TAP} a pillar` : 'Jump'}
+                <button className="cta" disabled={st.myPick === null || st.locked[ME] || st.sending} onClick={() => st.lockIn()}>
+                  {st.locked[ME] ? 'On your pillar…' : st.sending ? 'On your pillar · encrypting…' : st.myPick === null ? `${TAP} a pillar` : 'Jump'}
                 </button>
                 {st.netError && <div className="net-error">{st.netError}</div>}
               </>
@@ -227,6 +258,9 @@ export function PathHud() {
                       ? 'Your tournament ends here'
                       : 'The finalists are decided'}
                 </div>
+                <div className="prompt how">
+                  <HowDecided />
+                </div>
                 <button className="cta" onClick={() => useShow.getState().goGame3(st.advancing!)}>
                   {st.advancing.includes(ME) ? 'On to the final' : 'Watch the final'}
                 </button>
@@ -235,6 +269,15 @@ export function PathHud() {
                     Play Game 2 again
                   </button>
                 )}
+              </>
+            ) : st.draw ? (
+              <>
+                <div className="verdict">A tie for the final: the wheel decides</div>
+                <div className="prompt how">
+                  <b>{names(st.draw.tied).replace(/^./, (c) => c.toUpperCase())}</b> are level for{' '}
+                  {st.draw.won.length === 1 ? 'the last place' : `${st.draw.won.length} places`}. The result was drawn with the round, from
+                  encrypted randomness; the wheel shows it.
+                </div>
               </>
             ) : (
               <div className={`verdict ${across ? 'ok' : st.advanced[ME] ? 'ok' : 'bad'}`}>

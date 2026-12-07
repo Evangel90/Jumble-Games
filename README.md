@@ -17,7 +17,7 @@ Built for the Zama Developer Program, Mainnet Season 5, Confidential Gaming boun
 | | Game | Players | What is encrypted | What becomes public, and when |
 |---|---|---|---|---|
 | 1 | **Trapdoor Floor** | 8 → 4 | The floor: 32 tiles as one `euint32` bitmask, with fresh hidden trapdoors added every round. The second-chance wheel's random word. | After each round: only the floor bits under tiles somebody stood on, and the wheel word. The rest of the floor is never revealed. |
-| 2 | **Hidden Path** | 4 → 2 | The path (5 `euint8` rows, 2 safe pillars a row), every player's column each round, each player's hint after a step (is the path to my right?), the bots' plans, each player's scan result. | After each round: one "advanced: yes/no" bit per runner and a tie-break word. Columns and hints are never decrypted publicly. The path is published when the game ends. |
+| 2 | **Hidden Path** | 4 → 2 | The path (5 `euint8` rows, 2 safe pillars a row), every player's column each round, each player's hint after a step (is the path to my right?), the bots' plans. | After each round: one "advanced: yes/no" bit per runner and a tie-break word. Columns and hints are never decrypted publicly. The path is published when the game ends. |
 | 3 | **Cover Duel** | 2 → 1 | Both finalists' moves (the cover they hide behind, the cover they shoot at), a bot's moves, the tie-break coin. | Once both moves are sealed: all four choices together. Nobody, the contract included, can read a move earlier. |
 
 The rules in plain words are in the game itself (title screen → *How to play*). Every design decision
@@ -61,7 +61,7 @@ npm run dev            # http://localhost:5173
 # the contracts
 cd contracts
 npm install
-npx hardhat test       # mock mode: 42 tests, prints gas and HCU per function
+npx hardhat test       # mock mode: 40 tests, prints gas and HCU per function
 ```
 
 The app talks to the contracts recorded in `app/src/chain/deployments.json`. It uses a public
@@ -75,14 +75,14 @@ Deploying your own copy is described in [`contracts/README.md`](contracts/README
 
 ## Contracts on Sepolia
 
-Deployed 2026-12-06. The full record is [`contracts/deployments/sepolia.json`](contracts/deployments/sepolia.json).
+Deployed 2026-12-07. The full record is [`contracts/deployments/sepolia.json`](contracts/deployments/sepolia.json).
 
 | Contract | Role | Address |
 |---|---|---|
-| `Tournament` | Rooms, seats, bots, stages, deadlines. Holds no encrypted state. | [`0xa56e45837F16E9046ECf1e6BA7450E2737558C8e`](https://sepolia.etherscan.io/address/0xa56e45837F16E9046ECf1e6BA7450E2737558C8e) |
-| `TrapdoorFloor` | Game 1 | [`0x11e38034BbB2C446F480Ad61c7ccc127d09D70ED`](https://sepolia.etherscan.io/address/0x11e38034BbB2C446F480Ad61c7ccc127d09D70ED) |
-| `HiddenPath` | Game 2 | [`0x25BA9d534E65b253F2c775F55E93B604Fe4225D8`](https://sepolia.etherscan.io/address/0x25BA9d534E65b253F2c775F55E93B604Fe4225D8) |
-| `CoverDuel` | Game 3 | [`0x638CD171A4B392904ceDC179fD7E5346682D245e`](https://sepolia.etherscan.io/address/0x638CD171A4B392904ceDC179fD7E5346682D245e) |
+| `Tournament` | Rooms, seats, bots, stages, deadlines. Holds no encrypted state. | [`0xf01bb0a3ff1A46ba1688f180C9A5733fD02925dd`](https://sepolia.etherscan.io/address/0xf01bb0a3ff1A46ba1688f180C9A5733fD02925dd) |
+| `TrapdoorFloor` | Game 1 | [`0xf7Fbf86f982bF2155D6959A90748396188bf753D`](https://sepolia.etherscan.io/address/0xf7Fbf86f982bF2155D6959A90748396188bf753D) |
+| `HiddenPath` | Game 2 | [`0xaA1Cca26770a89c5633651ed4498D6933D7Bd56a`](https://sepolia.etherscan.io/address/0xaA1Cca26770a89c5633651ed4498D6933D7Bd56a) |
+| `CoverDuel` | Game 3 | [`0xDf1E90577944Dc918C18dA7c6CF215066214131C`](https://sepolia.etherscan.io/address/0xDf1E90577944Dc918C18dA7c6CF215066214131C) |
 
 ## How it works
 
@@ -120,7 +120,7 @@ finalize(cleartexts, proof) ► FHE.checkSignatures, apply the result,
 | | Encrypted randomness | Encrypted inputs | Computed on ciphertexts | Private (user) decryption | Public decryption with proof |
 |---|---|---|---|---|---|
 | Trapdoor Floor | trapdoors, wheel | – (picks are public: a tile says nothing about the floor) | `floor AND occupiedTiles` | – | verdict, wheel |
-| Hidden Path | path, bot steps, tie-break, missed moves | column, scan target | pillar check per step, the left-or-right hint, each bot's next plan | your hint, your scan result, your own column | advanced bits, tie-break; the path at the end |
+| Hidden Path | path, bot steps, tie-break, missed moves | column | pillar check per step, the left-or-right hint, each bot's next plan | your hint, your own column | advanced bits, tie-break; the path at the end |
 | Cover Duel | bot moves, missed moves, coin | hide and shoot, sealed together | reduce each choice to a standing cover | your own sealed move | all four choices, coin |
 
 ## Fairness: what we claim and what we don't
@@ -178,7 +178,6 @@ wide, shallow lanes.
 | **Game 2** `createPracticeRoom(2)`, path drawn | 26 | 708,755 | 3,695,000 | 1,843,000 |
 | `step()`, last human → resolve with hint (3 bots) | 53 | 1,003,291 | 2,984,128 | 600,032 |
 | `advance()`, random column + resolve, round 1 (3 bots) | 42 | 922,707 | 2,038,128 | 300,032 |
-| `scan()` | 2 | 233,991 | 149,000 | 149,000 |
 | `finalize()` → opens the next round | 0 | 150,760 | 0 | 0 |
 | `finalize()` → opens and resolves a bots-only round (4 bots) | 62 | 1,035,841 | 3,640,128 | 632,032 |
 | `finalize()` → Game 2 ends, path published, Game 3 starts | 0 | 375,750 | 0 | 0 |
@@ -201,7 +200,7 @@ deployment took 16.6 s to mine, 4.2 s to decrypt and 6.4 s to finalize. The raw 
 
 ## Tests
 
-`npx hardhat test` in `contracts/` runs 42 mock-mode tests: full games to the right number of
+`npx hardhat test` in `contracts/` runs 40 mock-mode tests: full games to the right number of
 survivors, the second-chance wheel, shared tiles, deadlines and `advance()`, sealed moves, sudden
 death and the coin, a whole tournament played by bots only, access control on every ciphertext, and
 rejected duplicate, stale and forged `finalize` calls, the private hint, and bots that always close in on

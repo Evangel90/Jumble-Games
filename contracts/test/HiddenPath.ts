@@ -26,7 +26,6 @@ type GameView = {
   crossed: number;
   stepping: number;
   submitted: number;
-  scanned: number;
   rows: number[];
 };
 
@@ -77,7 +76,6 @@ describe("HiddenPath (Game 2, mock)", function () {
       crossed: Number(g.crossed),
       stepping: Number(g.stepping),
       submitted: Number(g.submitted),
-      scanned: Number(g.scanned),
       rows: g.rows.map((r) => Number(r)),
     };
   }
@@ -95,11 +93,6 @@ describe("HiddenPath (Game 2, mock)", function () {
   async function step(roomId: bigint, signer: HardhatEthersSigner, col: number) {
     const e = await encCol(signer, col);
     return mined(path.connect(signer).step(roomId, e.handles[0], e.inputProof));
-  }
-
-  async function scan(roomId: bigint, signer: HardhatEthersSigner, row: number, col: number) {
-    const e = await encCol(signer, col);
-    return path.connect(signer).scan(roomId, row, e.handles[0], e.inputProof);
   }
 
   async function decryptPending(roomId: bigint) {
@@ -221,49 +214,6 @@ describe("HiddenPath (Game 2, mock)", function () {
     const d = await decryptPending(roomId);
     expect(d.advanced).to.eq(0x01);
     expect(d.handles[0]).to.not.eq(pick);
-  });
-
-  it("scan: once per game, any row not yet crossed, result decryptable by the scanner only", async function () {
-    const { roomId } = await practice();
-    await mined(path.forcePath(roomId, [2, 2, 2, 2, 2]));
-    await forceBots(roomId, 7);
-
-    await expect(scan(roomId, alice, 5, 3))
-      .to.be.revertedWithCustomError(path, "BadRow")
-      .withArgs(5);
-    await expect(scan(roomId, bob, 0, 3)).to.be.revertedWithCustomError(path, "NotActiveHuman");
-
-    // Move alice to row 1 first, then scanning row 0 is refused.
-    await step(roomId, alice, 3);
-    await finalize(roomId);
-    expect((await game(roomId)).rows[0]).to.eq(1);
-    await expect(scan(roomId, alice, 0, 3))
-      .to.be.revertedWithCustomError(path, "BadRow")
-      .withArgs(0);
-
-    const tx = await scan(roomId, alice, 3, 3);
-    const receipt = await tx.wait();
-    record(gasRows, "scan()", 2, receipt!);
-    const ev = events(path, receipt!, "Scanned")[0];
-    expect(Number(ev.args.seat)).to.eq(0);
-    expect(Number(ev.args.row)).to.eq(3);
-    const handle = await path.scanHandle(roomId, 0);
-    expect(ev.args.result).to.eq(handle);
-    expect(await fhevm.userDecryptEbool(handle, pathAddress, alice)).to.eq(true);
-    expect(await rejects(fhevm.userDecryptEbool(handle, pathAddress, bob))).to.eq(true);
-    expect(await rejects(fhevm.publicDecrypt([handle]))).to.eq(true);
-    expect((await game(roomId)).scanned).to.eq(0x01);
-
-    await expect(scan(roomId, alice, 2, 5))
-      .to.be.revertedWithCustomError(path, "ScanUsed")
-      .withArgs(roomId, 0);
-  });
-
-  it("scan reports a miss for an unsafe or off-board pillar", async function () {
-    const { roomId } = await practice();
-    await mined(path.forcePath(roomId, [2, 2, 2, 2, 2]));
-    await (await scan(roomId, alice, 0, 9)).wait();
-    expect(await fhevm.userDecryptEbool(await path.scanHandle(roomId, 0), pathAddress, alice)).to.eq(false);
   });
 
   it("deadline: steps close, advance() draws a random column for the missing human; not before", async function () {

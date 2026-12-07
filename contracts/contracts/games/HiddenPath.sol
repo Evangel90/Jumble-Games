@@ -28,7 +28,6 @@ import {IGameModule, ITournament} from "../interfaces/IJumble.sol";
 ///         - `finalize` (RevealQueue): advancing runners move one row. The first 2 to cross (5 rows) go to
 ///           Game 3. If more cross in one round than places are left, the wheel picks among them. After 10
 ///           rounds (D8, D52) the furthest runners fill the places, ties by the wheel.
-///         - Scan (once per runner per game): a private test of one pillar, decrypted for that player only.
 ///         - At game end the path is made publicly decryptable for the replay (`PathPublished`).
 contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
     uint8 public constant SEATS = 8;
@@ -57,13 +56,11 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
         uint8 crossed; // runners that crossed AND took a place (at most 2)
         uint8 stepping; // runners stepping this round (runners not yet across)
         uint8 submitted; // human seats with a step this round
-        uint8 scanned; // seats that used their scan
         uint8[8] rows; // rows crossed per seat (0..5); public
         euint8[5] band; // encrypted band start (centre - 1) per row
         euint8[8] picks; // this round's encrypted column per seat
         euint8[8] anchors; // bot memory: the column it means to try next
         ebool[8] hints; // last round's hint per human seat: is the path to the right? (theirs alone)
-        ebool[8] scans; // scan result per seat (user-decryptable by that player only)
     }
 
     ITournament public immutable tournament;
@@ -82,7 +79,6 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
     /// @notice A human's private hint for this round's step (decryptable by that player only): true = the path
     ///         is to the right of the column they stepped on. Only tells them something if they missed.
     event Hinted(uint256 indexed roomId, uint8 round, uint8 seat, bytes32 hint);
-    event Scanned(uint256 indexed roomId, uint8 seat, uint8 row, bytes32 result);
     event RoundResolved(uint256 indexed roomId, uint8 round, uint256 revealNonce, uint8 stepping);
     event RoundRevealed(uint256 indexed roomId, uint8 round, uint8 advanced, uint8[8] rows, uint8 crossed);
     /// @notice Tie-break wheel: `winners` in spin order; spin k uses byte k+1 of the revealed word.
@@ -93,12 +89,9 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
     error NotTournament();
     error AlreadyStarted(uint256 roomId);
     error NotPicking(uint256 roomId);
-    error NotLive(uint256 roomId);
     error PickingClosed(uint256 roomId);
     error DeadlineNotPassed(uint256 roomId);
     error NotActiveHuman(uint256 roomId, address player);
-    error ScanUsed(uint256 roomId, uint8 seat);
-    error BadRow(uint8 row);
 
     constructor(ITournament tournament_, uint64 roundSeconds_) {
         tournament = tournament_;
@@ -139,26 +132,6 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
         if (g.stepping & ~g.bots & ~g.submitted == 0) _resolve(roomId, g);
     }
 
-    /// @notice Once per game: privately tests one pillar (`row` public, column encrypted) in a row the runner
-    ///         has not crossed yet. The result is an ebool only the caller (and this contract) may decrypt.
-    ///         FHE ops: 2 (sub, le).
-    function scan(uint256 roomId, uint8 row, externalEuint8 column, bytes calldata proof) external {
-        Game storage g = _games[roomId];
-        if (g.phase != Phase.Picking && g.phase != Phase.Revealing) revert NotLive(roomId);
-        uint8 seat = _activeHuman(roomId, g);
-        uint8 bit = uint8(1) << seat;
-        if (g.scanned & bit != 0) revert ScanUsed(roomId, seat);
-        if (row < g.rows[seat] || row >= ROWS) revert BadRow(row);
-
-        euint8 col = FHE.fromExternal(column, proof);
-        ebool safe = _isSafe(col, g.band[row]);
-        FHE.allowThis(safe);
-        FHE.allow(safe, msg.sender);
-        g.scans[seat] = safe;
-        g.scanned |= bit;
-        emit Scanned(roomId, seat, row, FHE.toBytes32(safe));
-    }
-
     /// @notice After the deadline anyone may resolve the round: every active human who did not step gets a
     ///         random encrypted column (0..7), which they alone may decrypt (so their hint means something).
     function advance(uint256 roomId) external {
@@ -194,12 +167,11 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
             uint8 crossed,
             uint8 stepping,
             uint8 submitted,
-            uint8 scanned,
             uint8[8] memory rows
         )
     {
         Game storage g = _games[roomId];
-        return (g.phase, g.round, g.runners, g.bots, g.crossed, g.stepping, g.submitted, g.scanned, g.rows);
+        return (g.phase, g.round, g.runners, g.bots, g.crossed, g.stepping, g.submitted, g.rows);
     }
 
     /// @notice Encrypted band start (centre - 1) per row. Only this contract may use them until the game ends,
@@ -216,11 +188,6 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
     /// @notice The hint for the last resolved step of `seat` (user-decryptable by that player only).
     function hintHandle(uint256 roomId, uint8 seat) external view returns (ebool) {
         return _games[roomId].hints[seat];
-    }
-
-    /// @notice The scan result of `seat` (user-decryptable by that player only).
-    function scanHandle(uint256 roomId, uint8 seat) external view returns (ebool) {
-        return _games[roomId].scans[seat];
     }
 
     // ------------------------------------------------------------------ game logic

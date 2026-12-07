@@ -2,8 +2,8 @@
   "network": "sepolia",
   "chainId": 11155111,
   "deployer": "0xFf7dC74Dbbb770Dc55186f4803c57989CF2484c8",
-  "deployedAt": "2026-12-06T20:27:29.265Z",
-  "gitCommit": "c6a6a1c",
+  "deployedAt": "2026-12-07T06:38:03.595Z",
+  "gitCommit": "94320a8",
   "roundSeconds": {
     "TrapdoorFloor": 105,
     "HiddenPath": 90,
@@ -11,33 +11,33 @@
   },
   "contracts": {
     "Tournament": {
-      "address": "0xa56e45837F16E9046ECf1e6BA7450E2737558C8e",
-      "block": 12284401,
-      "tx": "0xc511b5cc9cb2329651c37d4b9b64d616d23e6116ec0213f2b1002d1f322459d5",
+      "address": "0xf01bb0a3ff1A46ba1688f180C9A5733fD02925dd",
+      "block": 12287117,
+      "tx": "0xeda1a026aec97110b11397c9c9b2a67f2eb36b3b536b08f0f6e0e24f5efe575d",
       "gasUsed": "7504369"
     },
     "TrapdoorFloor": {
-      "address": "0x11e38034BbB2C446F480Ad61c7ccc127d09D70ED",
-      "block": 12284402,
-      "tx": "0xcaa57883c2c00757ee53d9955bdaf38f59323d19827755664dac0da60d5abf30",
+      "address": "0xf7Fbf86f982bF2155D6959A90748396188bf753D",
+      "block": 12287118,
+      "tx": "0xf1961be24c5190bebbeb3fd5192e5e6c7d92768883c17321f833fc97c8db6ff4",
       "gasUsed": "17406089"
     },
     "HiddenPath": {
-      "address": "0x25BA9d534E65b253F2c775F55E93B604Fe4225D8",
-      "block": 12284403,
-      "tx": "0xd88b7c2d367a78034b4139ea273c26d922083899d51998e6283def1a382910c7",
-      "gasUsed": "22768024"
+      "address": "0xaA1Cca26770a89c5633651ed4498D6933D7Bd56a",
+      "block": 12287119,
+      "tx": "0x90b7df9576d2bb4373fcf5cdf2f763f9c81b200449b6bf7c6065da6a05324a76",
+      "gasUsed": "21585281"
     },
     "CoverDuel": {
-      "address": "0x638CD171A4B392904ceDC179fD7E5346682D245e",
-      "block": 12284404,
-      "tx": "0xa7357e0fe4cf11af131076cc31fb7d6bffa816df294022b3e9d0f66825d2fe97",
+      "address": "0xDf1E90577944Dc918C18dA7c6CF215066214131C",
+      "block": 12287120,
+      "tx": "0xc0ff4ffef0a84f42a432ba18ebcbd30f5527f29bb9c2eb230dd1d98165f41a5f",
       "gasUsed": "16623707"
     }
   },
   "modules": {
-    "1": "0x11e38034BbB2C446F480Ad61c7ccc127d09D70ED",
-    "2": "0x25BA9d534E65b253F2c775F55E93B604Fe4225D8",
-    "3": "0x638CD171A4B392904ceDC179fD7E5346682D245e"
+    "1": "0xf7Fbf86f982bF2155D6959A90748396188bf753D",
+    "2": "0xaA1Cca26770a89c5633651ed4498D6933D7Bd56a",
+    "3": "0xDf1E90577944Dc918C18dA7c6CF215066214131C"
   }
 }

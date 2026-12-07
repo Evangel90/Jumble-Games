@@ -167,7 +167,7 @@ export function DuelHud() {
           </div>
           {st.loaded && !active ? (
             <button className="cta enter" onClick={enter}>
-              Enter the Dome
+              Enter the game
             </button>
           ) : (
             <div className="brand-sub">
@@ -220,7 +220,8 @@ export function DuelHud() {
               <div className="prompt">
                 {st.timedOut ? (
                   <>
-                    <b>Time's up.</b> A default move has been selected for you.
+                    <b>Time's up.</b>{' '}
+                    {st.timedOut === 'kept' ? 'Your hide and your shot were sealed, just as you left them.' : 'What you had not chosen was picked for you; the rest was sealed as you left it.'}
                   </>
                 ) : (
                   <>

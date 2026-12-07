@@ -35,7 +35,6 @@ const WHAT: [string, (a: Record<string, unknown>) => string][] = [
   ['DuelStarted', () => 'Duel started'],
   ['Sealed', (a) => `Round ${n(a.round)}: seat ${n(a.seat) + 1} sealed an encrypted move`],
   ['Stepped', (a) => `Round ${n(a.round)}: seat ${n(a.seat) + 1} stepped (encrypted)`],
-  ['Scanned', (a) => `Round ${n(a.round)}: seat ${n(a.seat) + 1} scanned (encrypted)`],
   ['Picked', (a) => `Round ${n(a.round)}: seat ${n(a.seat) + 1} picked a tile`],
   ['RoundResolved', (a) => `Round ${n(a.round)}: checked on encrypted values`],
   ['RevealQueued', () => 'Decryption requested'],

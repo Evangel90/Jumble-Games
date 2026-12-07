@@ -9,6 +9,7 @@ import {
   COL_GAP,
   FINISH_Z,
   MISS_HANG,
+  jumped,
   PCOLS,
   PROWS,
   SAFE_W,
@@ -158,7 +159,6 @@ const C = {
   trail: new THREE.Color('#ffc15a'),
   safe: new THREE.Color('#5cf08a'),
   bad: new THREE.Color('#ff2d3d'),
-  scan: new THREE.Color('#38e1ff'),
   white: new THREE.Color('#ffffff'),
 }
 
@@ -288,7 +288,7 @@ function Pillar({
   const onOver = (e: ThreeEvent<PointerEvent>) => {
     if (!interactive) return
     const st = usePath.getState()
-    if (st.phase !== 'choosing' || st.row[ME] !== interactive.row || st.locked[ME]) return
+    if (st.phase !== 'choosing' || st.row[ME] !== interactive.row || jumped(st)) return
     e.stopPropagation()
     st.setHover(interactive.col)
     document.body.style.cursor = 'pointer'
@@ -342,7 +342,7 @@ function FieldPillar({ row, col }: { row: number; col: number }) {
     const nextRow = myRow === row && myRow < PROWS
     const revealedMe = st.phase === 'reveal' && st.revealAt[ME] > 0
     const waitingPhase = st.phase === 'choosing' || st.phase === 'stepping' || st.phase === 'checking' || (st.phase === 'reveal' && !revealedMe)
-    const mineNow = nextRow && st.myPick === col && st.locked[ME] && waitingPhase
+    const mineNow = nextRow && st.myPick === col && jumped(st) && waitingPhase
 
     if (isMiss(k)) {
       l.shatterT = st.phase === 'reveal' && st.myStep === col && nextRow && revealedMe ? now() - st.revealAt[ME] - MISS_HANG : 99
@@ -357,23 +357,6 @@ function FieldPillar({ row, col }: { row: number; col: number }) {
       if (row === myRow - 1 && revealedMe) l.lockFlash = Math.max(0, 1 - (now() - st.revealAt[ME]) * 1.6)
       return
     }
-    if (k === 'scanSafe' || k === 'scanUnsafe') {
-      const c = k === 'scanSafe' ? C.safe : C.bad
-      l.band = c
-      l.bandGlow = 2.4
-      l.top = c
-      l.topGlow = 0.6
-      l.ring = 0.9
-      l.ringColor = c
-    }
-    if (st.scanning && st.scanning.row === row && st.scanning.col === col) {
-      l.band = C.scan
-      l.bandGlow = 1.5 + Math.sin(t * 24) * 1.2
-      l.top = C.scan
-      l.topGlow = 0.6 + Math.sin(t * 24) * 0.4
-      l.ring = 1
-      l.ringColor = C.scan
-    }
     if (!nextRow) {
       if (!k) l.bandGlow = row < myRow ? 0.15 : 0.35
       return
@@ -386,7 +369,7 @@ function FieldPillar({ row, col }: { row: number; col: number }) {
       l.topGlow = 0.6
       return
     }
-    if (st.phase === 'choosing' && !st.locked[ME] && k !== 'scanUnsafe') {
+    if (st.phase === 'choosing' && !jumped(st)) {
       // Your lantern reads the odds: brighter = more likely safe, from what you know.
       if (!k) {
         const p = myOdds(st)[col]
@@ -735,7 +718,7 @@ function PathReveal() {
     const g = group.current
     if (!g) return
     // Nobody to show it to on the field when you're watching: the field isn't on the set.
-    g.visible = !!st.shownPath && !watching(st.runners)
+    g.visible = !!st.shownPath && !!st.advancing && !watching(st.runners)
     if (!g.visible) return
     const since = now() - st.phaseAt
     g.children.forEach((m, i) => {

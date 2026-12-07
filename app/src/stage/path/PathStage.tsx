@@ -16,7 +16,7 @@ import { PathField } from './Field'
 import { PathHud } from './PathHud'
 import { PathShow } from './PathShow'
 import { Runners, runnerPositions } from './Runners'
-import { CHASM_HALF_W, FINISH_Z, PROWS, ROUND_CAP, START_Z, rowZ, usePath, watching, type PathPhase } from './path'
+import { CHASM_HALF_W, FINISH_Z, PROWS, ROUND_CAP, START_Z, colX, howDecided, jumped, rowZ, usePath, watching, type PathPhase } from './path'
 import { useShow } from '../show'
 import { OnAir } from '../OnAir'
 import '../stage.css'
@@ -51,9 +51,17 @@ function PathFx() {
 }
 
 // ---- camera -------------------------------------------------------------------------------
-// Shot vocabulary: WIDE (the whole crossing from behind the start), BEHIND YOU (your next row),
-// VERTIGO (down past your feet while you wait), RUNNER (behind whoever's verdict it is,
-// clean cuts between runners), OVERHEAD (the path reveal).
+// Shot vocabulary: WIDE (the whole crossing from behind the start), OVER YOUR SHOULDER (your next
+// row, all eight pillars), ON THE PILLAR (one unbroken shot from the moment you jump until the
+// first verdict: it follows the jump from behind, then arcs slowly round to your face, level),
+// then THE WAIT, a director's sequence of held shots with clean cuts for as long as the chain takes
+// to encrypt, check and decrypt: a RIVAL on their pillar, SIDE ON along your row, the
+// HIGH shot from the finish with every runner facing the lens, a CLOSE on your face, and round
+// again with the next rival; VERDICT (in front of whoever's turn it is, so the face and
+// the pillar are both in shot; clean cuts between runners), RESET (back out to the field between
+// rounds), OVERHEAD (the path reveal).
+/** When you left the ground this round (performance seconds), for the arc. */
+const jumpClock = { key: '', at: 0 }
 function PathCamera() {
   useBroadcastCamera((shot, t) => {
     const st = usePath.getState()
@@ -72,6 +80,101 @@ function PathCamera() {
         shot.at.set(0, -1, midZ)
       }
     }
+    // Which side of you the camera works from: the open side of the field, so an edge column
+    // never puts the lens outside the rails.
+    const side = me.x > 0.4 ? -1 : 1
+    const onPillar = playing && jumped(st)
+    const roundKey = `${st.game}-${st.round}`
+    if (onPillar && jumpClock.key !== roundKey) {
+      jumpClock.key = roundKey
+      jumpClock.at = performance.now() / 1000
+    }
+    const sinceJump = performance.now() / 1000 - jumpClock.at
+    // One shot from the jump to the first verdict, whatever the chain is doing underneath: from
+    // behind you round to a front three-quarter, at head height with the horizon level, the drop
+    // under your feet and the far side behind you. Then it only creeps closer.
+    const onThePillar = () => {
+      const e = dolly(Math.max(0, sinceJump - 0.9), 13)
+      const creep = Math.min(1, Math.max(0, sinceJump - 14) / 30)
+      const a = side * (0.55 + 1.9 * e)
+      const r = 5 - 0.9 * e - 0.7 * creep
+      shot.key = 'on-pillar'
+      shot.pos.set(me.x + Math.sin(a) * r, 2.35 - 0.5 * e, me.z + Math.cos(a) * r)
+      shot.at.set(me.x, Math.max(me.y, 0) * 0.6 + 1.2, me.z)
+      shot.smooth = 0.9
+    }
+    // ---- the wait: while steps are encrypted, checked and decrypted --------------------------
+    // Held shots (3.6 to 4.6 s each, clean cuts), in a fixed order so it reads as a directed
+    // sequence and never ping-pongs. It runs for as long as the chain takes and loops with the
+    // next rival each time round.
+    const rivals = st.runners.filter((s) => s !== ME && st.row[s] < PROWS)
+    const rivalShot = (seat: number, n: number, tau: number) => {
+      const p = runnerPositions[seat]
+      const out = Math.abs(p.x) > 9.5 || audience ? Math.sign(p.x || 1) : -Math.sign(p.x)
+      const e = dolly(tau, 4)
+      shot.key = `wait-rival-${seat}-${n}`
+      shot.cut = true
+      shot.fov = 36
+      shot.pos.set(p.x + out * (1.7 - 0.25 * e), 1.75, p.z - 4.7 + 0.5 * e)
+      shot.at.set(p.x, 1.2, p.z)
+    }
+    const highShot = (n: number, tau: number) => {
+      // From the finish platform, in front of the arch: every runner faces the lens, the whole
+      // crossing between them and us.
+      const e = dolly(tau, 5)
+      shot.key = `wait-high-${n}`
+      shot.cut = true
+      // Aimed at the runners, not the middle of the field, so they sit in the centre of the frame.
+      const zAt = audience ? START_Z - 3.5 : me.z - 1.2
+      shot.fov = 33
+      shot.pos.set(audience ? 0 : me.x * 0.3, 5.6 - 0.4 * e, FINISH_Z - 1.6 + 0.6 * e)
+      shot.at.set(audience ? 0 : me.x * 0.55, 0.4, zAt)
+    }
+    const waitSequence = (tw: number) => {
+      const ARC = 4.6
+      if (!audience && tw < ARC) return onThePillar()
+      const u0 = audience ? tw : tw - ARC
+      const cycle = audience ? [5, 3.6, 4.4, 3.6] : [3.6, 3.8, 4.4, 4.6]
+      const total = cycle.reduce((a, b) => a + b, 0)
+      const n = Math.floor(u0 / total)
+      let u = u0 - n * total
+      let seg = 0
+      while (u >= cycle[seg]) u -= cycle[seg++]
+      const rival = (k: number) => rivals[(audience ? 2 * n + k : n) % Math.max(1, rivals.length)]
+      if (audience) {
+        if (seg === 0 || !rivals.length) {
+          wide(`wait-wide-${n}`, dolly(u, 6) * 0.6)
+          shot.cut = n > 0
+        } else if (seg === 1) rivalShot(rival(0), n, u)
+        else if (seg === 2) highShot(n, u)
+        else rivalShot(rival(1), n, u)
+        return
+      }
+      if (seg === 0 && rivals.length) rivalShot(rival(0), n, u)
+      else if (seg <= 1) {
+        // Side on, low, just above the pillar tops of your row: you in profile, alone on your
+        // pillar, with the row stretching away and the drop under it. A slow track along the row.
+        const e = dolly(u, 4.5)
+        shot.key = `wait-side-${n}`
+        shot.cut = true
+        shot.fov = 36
+        shot.pos.set(me.x + side * (4.6 - 0.5 * e), 0.85, me.z + 0.9 - 0.5 * e)
+        shot.at.set(me.x, 1.1, me.z)
+      } else if (seg === 2) highShot(n, u)
+      else closeOnYou(n, u)
+    }
+    /** Your face, from just off your eyeline, easing in: the last shot before the verdicts. */
+    const closeOnYou = (n: number, tau: number) => {
+      const e = dolly(tau, 5)
+      shot.key = `wait-close-${n}`
+      shot.cut = true
+      shot.fov = 30
+      shot.pos.set(me.x + side * (1.1 - 0.15 * e), 1.7, me.z - 3.7 + 0.5 * e)
+      shot.at.set(me.x, 1.38, me.z)
+    }
+    /** Seconds into the wait: from your jump; watching, from the moment every step is in. */
+    const waited = audience ? (st.phase === 'checking' ? fx.t + 3.2 : fx.t) : sinceJump
+
     switch (st.phase) {
       case 'loading':
         shot.key = 'loading'
@@ -95,25 +198,23 @@ function PathCamera() {
         break
       }
       case 'choosing':
-        if (playing) {
-          // Behind you, looking along your next row. Locked in: a step closer.
-          const close = st.locked[ME] ? 0.72 : 1
+        if (onPillar) waitSequence(waited)
+        else if (playing) {
+          // Over your shoulder: you in the lower third, the whole next row across the frame and
+          // the rows after it running away to the far side. It leans a little towards the pillar
+          // you're looking at.
+          const focus = st.hover ?? st.myPick
+          const lean = focus === null ? 0 : (colX(focus) - me.x * 0.35) * 0.12
           shot.key = 'behind-you'
-          shot.pos.set(me.x * 0.7, me.y + 5.4 * close, me.z + 6.8 * close)
-          shot.at.set(me.x * 0.7, -0.8, rowZ(st.row[ME]) - 1.2)
+          shot.pos.set(me.x * 0.45 + lean * 0.5, me.y + 4.3, me.z + 6.4)
+          shot.at.set(me.x * 0.35 + lean, -0.5, rowZ(st.row[ME]) - 1.6)
           shot.smooth = 1
         } else wide()
         break
       case 'stepping':
       case 'checking':
-        if (playing) {
-          // Vertigo: one slow move from looking down the drop past your feet up to your face.
-          const e = dolly(st.phase === 'checking' ? fx.t + 3.2 : fx.t, 10)
-          shot.key = 'vertigo'
-          shot.pos.set(me.x + 1.4, me.y + 5.5 - 3 * e, me.z + 3.2 - 0.5 * e)
-          shot.at.set(me.x, me.y - 3.5 + 4.6 * e, me.z - 1.2)
-          shot.smooth = 1.2
-        } else {
+        if (playing || audience) waitSequence(waited)
+        else {
           wide('wide', dolly(st.phase === 'checking' ? fx.t + 3.2 : fx.t, 10))
           shot.smooth = 1.2
         }
@@ -121,29 +222,44 @@ function PathCamera() {
       case 'reveal': {
         const seat = st.revealed > 0 ? st.revealOrder[st.revealed - 1] : -1
         if (seat < 0) {
-          wide()
+          // On your face until the first verdict.
+          if (playing) closeOnYou(99, fx.t)
+          else wide()
           break
         }
-        // Behind and above the runner (the same angle as your own steps), a touch to the outside
-        // so the neighbouring runway stays out of frame; tilt down after them if they fall.
+        // In front of the runner and a little to one side, level: the face, the pillar under them
+        // and the drop, with headroom for raised arms. An advance holds there and eases in; on a
+        // miss the camera backs off and tilts gently down after them.
         const p = runnerPositions[seat]
-        const low = Math.max(0, -p.y)
-        const out = p.x >= 0 ? 1 : -1
+        const fall = Math.max(0, -p.y)
+        // Runways: shoot from between the lanes' open side, so the neighbour stays behind the subject.
+        const out = seat === ME ? side : Math.abs(p.x) > 9.5 || audience ? Math.sign(p.x || 1) : -Math.sign(p.x)
+        const since = performance.now() / 1000 - st.revealAt[seat]
+        const push = dolly(since, 3)
         shot.key = `runner-${seat}-${st.round}`
         shot.cut = true
-        shot.pos.set(p.x + out * 0.9, 3.3 + low * 0.25, p.z + 4.4)
-        shot.at.set(p.x, Math.max(p.y, -3.5) + 0.6, p.z - 0.8)
-        shot.smooth = 0.5
+        shot.fov = seat === ME ? 34 : 36
+        // On a fall it also slides sideways, so the next pillar doesn't stand between the lens and the runner.
+        shot.pos.set(p.x + out * (1.3 - 0.2 * push + 0.55 * fall), 1.7 + fall * 0.3, p.z - 5 + 0.5 * push - fall * 0.3)
+        shot.at.set(p.x, Math.max(p.y, -4) + 1.25, p.z)
+        shot.smooth = 0.45
         break
       }
       case 'results':
-        if (st.shownPath && !audience) {
+        if (st.shownPath && st.advancing && !audience) {
           // High angle from behind the start, under the gantry, with the whole path in the
           // upper two thirds of the frame (clear of the results bar).
           shot.key = 'overhead'
           shot.pos.set(0, 9.8, START_Z + 4.5)
           shot.at.set(0, -3, midZ - 1.8)
           shot.smooth = 1.4
+        } else if (playing && !st.advancing) {
+          // Between rounds: back out from you to the field, ready for the next row.
+          const e = dolly(fx.t, 6)
+          shot.key = 'reset'
+          shot.pos.set(me.x * 0.5, 5.2 + 2.4 * e, me.z + 7 + 2.5 * e)
+          shot.at.set(me.x * 0.4, -0.6, rowZ(Math.min(st.row[ME], PROWS - 1)) - 1.4)
+          shot.smooth = 1.3
         } else wide()
         break
     }
@@ -188,7 +304,6 @@ function drawPath(ctx: CanvasRenderingContext2D, time: number) {
   ctx.fillStyle = '#04050a'
   ctx.fillRect(0, 0, W, H)
   const grad = brandGradient(ctx)
-  const flashScan = st.scanFlash && performance.now() / 1000 - st.scanFlash.at < 2.6
   switch (st.phase) {
     case 'loading':
     case 'intro':
@@ -196,12 +311,6 @@ function drawPath(ctx: CanvasRenderingContext2D, time: number) {
       subtitle(ctx, 'GAME 2  ·  5 ROWS  ·  2 SAFE PILLARS A ROW  ·  ONE ENCRYPTED PATH', H * 0.74, '#e8ecf4', 46)
       break
     case 'choosing': {
-      if (flashScan) {
-        title(ctx, 'SCAN USED', H * 0.3, 160, '#38e1ff')
-        subtitle(ctx, `${st.scanFlash!.seat === ME ? 'YOU' : CAST[st.scanFlash!.seat].name.toUpperCase()}  ·  A PRIVATE LOOK AT ONE PILLAR`, H * 0.55, '#bff4ff', 44)
-        board(ctx, H * 0.68, () => null)
-        break
-      }
       const left = Math.max(0, Math.ceil(st.phaseLength - fx.t))
       title(ctx, `0:${String(left).padStart(2, '0')}`, H * 0.2, 130, left <= 5 && time % 1 < 0.5 ? '#ff3d5a' : '#ffffff')
       subtitle(ctx, `ROUND ${st.round} OF ${ROUND_CAP}  ·  COLUMNS ARE PRIVATE`, H * 0.38, '#ffd34d', 40)
@@ -222,10 +331,26 @@ function drawPath(ctx: CanvasRenderingContext2D, time: number) {
       break
     }
     case 'results':
-      if (st.advancing) {
+      if (st.draw && !st.advancing) {
+        title(ctx, 'THE WHEEL DECIDES', H * 0.2, 120, '#ffd34d')
+        subtitle(ctx, `${st.draw.tied.length} LEVEL FOR ${st.draw.won.length === 1 ? 'THE LAST PLACE' : `${st.draw.won.length} PLACES`}  ·  ENCRYPTED RANDOMNESS`, H * 0.38, '#e8ecf4', 40)
+        board(ctx, H * 0.53, (s) => (st.draw!.tied.includes(s) ? 'ON THE WHEEL' : st.row[s] >= PROWS ? 'ACROSS' : null))
+      } else if (st.advancing) {
         title(ctx, st.shownPath && !watching(st.runners) ? 'THE PATH, DECRYPTED' : '2 GO THROUGH', H * 0.2, 120, grad)
-        subtitle(ctx, st.advancing.includes(ME) ? 'YOU ARE THROUGH TO THE FINAL  ·  COVER DUEL' : 'THROUGH TO THE FINAL  ·  COVER DUEL', H * 0.38, '#8EE04A', 40)
-        board(ctx, H * 0.53, (s) => (st.advancing!.includes(s) ? 'THROUGH' : 'OUT'))
+        const d = howDecided(st, st.advancing)
+        const tie = d.kind === 'draw' || d.kind === 'capDraw'
+        subtitle(
+          ctx,
+          tie
+            ? `${d.tied.length} LEVEL FOR ${d.places === 1 ? 'THE LAST PLACE' : `${d.places} PLACES`}  ·  DECIDED BY THE WHEEL`
+            : d.kind === 'cap'
+              ? `${ROUND_CAP} ROUNDS UP  ·  THE FURTHEST GO THROUGH`
+              : 'FIRST TWO ACROSS  ·  THROUGH TO THE COVER DUEL',
+          H * 0.38,
+          tie ? '#ffd34d' : '#8EE04A',
+          40,
+        )
+        board(ctx, H * 0.53, (s) => (st.advancing!.includes(s) ? (tie && d.won.includes(s) ? 'THROUGH · WHEEL' : 'THROUGH') : tie && d.tied.includes(s) ? 'OUT · WHEEL' : 'OUT'))
       } else {
         title(ctx, `ROUND ${st.round} DONE`, H * 0.2, 120, grad)
         subtitle(ctx, `${ROUND_CAP - st.round} ROUND${ROUND_CAP - st.round === 1 ? '' : 'S'} LEFT  ·  FIRST 2 ACROSS GO THROUGH`, H * 0.38, '#ffd34d', 40)
@@ -289,7 +414,7 @@ function SpotOnYou() {
     const me = runnerPositions[ME]
     target.position.set(me.x, me.y, me.z)
     target.updateMatrixWorld()
-    const on = st.locked[ME] && (st.phase === 'stepping' || st.phase === 'checking' || st.phase === 'choosing') ? 1 : 0
+    const on = jumped(st) && (st.phase === 'stepping' || st.phase === 'checking' || st.phase === 'choosing') ? 1 : 0
     if (light.current) {
       light.current.position.set(me.x + 0.4, me.y + 9, me.z + 1.2)
       light.current.intensity += (on * 220 - light.current.intensity) * 0.08

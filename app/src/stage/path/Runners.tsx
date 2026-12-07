@@ -8,7 +8,7 @@ import { useCharacter, type ClipId } from '../../scene/characters/useCharacter'
 import { flash, fx } from '../fx'
 import { CAST, ME } from '../trapdoor/round'
 import { FIELD_RAIL_X, GANTRY_Y, emitSparks } from './Field'
-import { FINISH_STAND_Z, MISS_HANG, PROWS, START_STAND_Z, colX, rowZ, runwayOf, usePath } from './path'
+import { FINISH_STAND_Z, MISS_HANG, PROWS, START_STAND_Z, colX, jumped, rowZ, runwayOf, usePath } from './path'
 
 /** World positions, for the camera. */
 export const runnerPositions = CAST.map(() => new THREE.Vector3())
@@ -129,7 +129,8 @@ function Runner({ seat }: { seat: number }) {
     const revealedNow = st.phase === 'reveal' && st.revealAt[seat] > 0
     const committed =
       row < PROWS &&
-      st.locked[seat] &&
+      // You jump the moment you press Jump, while the step is still being encrypted and sent.
+      (mine ? jumped(st) : st.locked[seat]) &&
       (st.phase === 'choosing' || st.phase === 'stepping' || st.phase === 'checking' || (st.phase === 'reveal' && !revealedNow))
     if (committed && rx === null && st.myPick !== null) tmp.target.set(colX(st.myPick), 0, rowZ(row))
     else if (committed && rx !== null) tmp.target.set(rx, 0, rowZ(row))
@@ -289,7 +290,7 @@ function Runner({ seat }: { seat: number }) {
           pose.lean = 0.05
           if (st.phase === 'checking' || st.phase === 'stepping') bob = -0.06 * strain * (0.5 + 0.5 * Math.sin(t * 3))
         } else clip = mine && st.phase !== 'checking' ? 'idle' : 'nervous'
-        if (mine && st.phase === 'choosing' && !st.locked[ME] && (st.hover ?? st.myPick) !== null && row < PROWS) {
+        if (mine && st.phase === 'choosing' && !jumped(st) && (st.hover ?? st.myPick) !== null && row < PROWS) {
           const c = (st.hover ?? st.myPick)!
           face = Math.atan2(colX(c) - s.pos.x, rowZ(row) - s.pos.z)
         }
@@ -341,7 +342,7 @@ function Runner({ seat }: { seat: number }) {
     clipL.current?.position.copy(tmp.l)
     clipR.current?.position.copy(tmp.r)
     // Once the path is revealed the crossing is over: lines unclipped, so the overhead shot is clean.
-    const unclipped = st.phase === 'results' && !!st.shownPath
+    const unclipped = st.phase === 'results' && !!st.shownPath && !!st.advancing
     if (cable.current) cable.current.visible = !unclipped
     if (harness.current) harness.current.visible = !unclipped
     if (trolley.current) trolley.current.visible = !unclipped

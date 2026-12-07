@@ -1,3 +1,4 @@
+import { timeUpText } from './clock'
 import { useEffect, useState } from 'react'
 import { MenuButton } from './GameMenu'
 import { useProgress } from '@react-three/drei'
@@ -216,7 +217,7 @@ export function Hud() {
           </div>
           {st.loaded && !active ? (
             <button className="cta enter" onClick={enter}>
-              Enter the Dome
+              Enter the game
             </button>
           ) : (
             <div className="brand-sub">Building the Dome · {Math.round(progress)}%</div>
@@ -248,7 +249,11 @@ export function Hud() {
             (playing ? (
               <>
                 <div className="prompt">
-                  {st.bumpedBy !== null && st.myPick === null ? (
+                  {st.timedOut ? (
+                    <>
+                      <b>Time's up.</b> {timeUpText(st.timedOut)}
+                    </>
+                  ) : st.bumpedBy !== null && st.myPick === null ? (
                     <>
                       <b>{CAST[st.bumpedBy].name} took your tile.</b> Pick another one.
                     </>

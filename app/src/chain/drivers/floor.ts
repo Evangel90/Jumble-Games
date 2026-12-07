@@ -19,6 +19,10 @@ const num = (v: unknown) => Number(v as bigint | number)
 
 type Item = { kind: 'open'; o: NetOpen } | { kind: 'picked'; round: number; seat: number; tile: number } | { kind: 'resolved'; round: number; tiles: number[] } | { kind: 'revealed'; round: number; data: Parameters<ReturnType<typeof useRound.getState>['netRevealed']>[0] }
 
+/** When another human's pick was last put on screen, and how long it is given before the round moves on. */
+let otherPickedAt = -1e9
+const SEE_PICK_MS = 3500
+
 let queue: Item[] = []
 let pump = 0
 let unsub: (() => void) | null = null
@@ -35,7 +39,9 @@ function ready(item: Item) {
     case 'picked':
       return st.phase === 'choosing' && st.round === item.round
     case 'resolved':
-      return st.phase === 'choosing' && st.round === item.round
+      // Another player's pick often arrives in the very transaction that resolves the round (the last
+      // pick does it). Hold the lights for a moment so they are seen walking out to their tile.
+      return st.phase === 'choosing' && st.round === item.round && performance.now() - otherPickedAt >= SEE_PICK_MS
     case 'revealed':
       return (st.phase === 'stepping' || st.phase === 'blackout') && st.round === item.round
   }
@@ -47,6 +53,7 @@ function apply(item: Item) {
     case 'open':
       return st.netOpen(item.o)
     case 'picked':
+      if (item.seat !== ME && st.botPlan[item.seat] !== item.tile) otherPickedAt = performance.now()
       return st.netPicked(item.seat, item.tile)
     case 'resolved':
       return st.netResolved(item.tiles)

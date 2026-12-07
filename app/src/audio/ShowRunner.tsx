@@ -39,6 +39,9 @@ export function ShowRunner() {
     }
 
     const unsub = useRound.subscribe((s, prev) => {
+      // The clock ran out on you: say so before anything else.
+      // (A beat later: the round usually moves on in the same instant, and a phase change drops queued lines.)
+      if (s.timedOut && !prev.timedOut) window.setTimeout(() => say(s.timedOut === 'kept' ? 'youTimeUpKept' : 'youTimeUpPicked', {}, { maxWait: 2 }), 60)
       // ---- phase changes ---------------------------------------------------------
       if (s.phase !== prev.phase) {
         clearAll()
@@ -74,7 +77,7 @@ export function ShowRunner() {
             break
           }
           case 'stepping':
-            say('lock', {}, { maxWait: 2 })
+            if (!s.timedOut) say('lock', {}, { maxWait: 2 })
             break
           case 'blackout':
             later(0.3, () => chatter(s.phaseLength - 0.3))

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { ME } from '../trapdoor/round'
 import type { ChainStep } from '../trapdoor/round'
 import { useShow } from '../show'
-import { CHOOSE_S as CHOOSE_DEFAULT, canStillSend, isLate, onlineClock } from '../clock'
+import { CHOOSE_S as CHOOSE_DEFAULT, canStillSend, isLate, onlineClock, type TimedOut } from '../clock'
 
 /**
  * Game 3 director: Cover Duel (D41). Each round both finalists seal two choices at the same
@@ -77,7 +77,7 @@ interface DuelState {
   myHide: number | null
   myShot: number | null
   /** The clock ran out this round: your move was chosen for you. */
-  timedOut: boolean
+  timedOut: TimedOut
 
   verdict: Verdict | null
   revealAt: number
@@ -169,7 +169,7 @@ const fresh = (finalists: [number, number]) => {
     locked: Array(8).fill(false),
     myHide: null as number | null,
     myShot: null as number | null,
-    timedOut: false,
+    timedOut: false as TimedOut,
     verdict: null as Verdict | null,
     revealAt: 0,
     history: [] as Verdict[],
@@ -249,8 +249,9 @@ export const useDuel = create<DuelState>((set, get) => {
       const s2 = get()
       if (s2.phase !== 'choosing' || !playing() || s2.locked[ME]) return
       // Out of time: the missing choices are made for you.
+      const had = s2.myHide !== null && s2.myShot !== null
       fillMine()
-      set({ timedOut: true })
+      set({ timedOut: had ? 'kept' : 'picked' })
       get().lockIn()
     })
   }
@@ -368,7 +369,7 @@ export const useDuel = create<DuelState>((set, get) => {
           .catch((e: Error) => {
             const live = get().phase === 'choosing' && get().round === st.round
             // It arrived after the round closed: the contract makes the move, and that's all the player needs to know.
-            if (live && isLate(e)) set({ sending: false, netError: null, timedOut: true, locked: get().locked.map((l, k) => l || k === ME) })
+            if (live && isLate(e)) set({ sending: false, netError: null, timedOut: 'picked', locked: get().locked.map((l, k) => l || k === ME) })
             else set({ sending: false, netError: live ? e.message : null })
           })
         return
@@ -425,9 +426,10 @@ export const useDuel = create<DuelState>((set, get) => {
           const s2 = get()
           if (s2.phase !== 'choosing' || s2.round !== o.round || !playing() || s2.locked[ME] || s2.sending) return
           // Too late even to send: the contract draws your move when the round is advanced.
-          if (!canStillSend(o.deadline)) return void set({ timedOut: true, locked: s2.locked.map((l, k) => l || k === ME) })
+          if (!canStillSend(o.deadline)) return void set({ timedOut: 'picked', locked: s2.locked.map((l, k) => l || k === ME) })
+          const had = s2.myHide !== null && s2.myShot !== null
           fillMine()
-          set({ timedOut: true })
+          set({ timedOut: had ? 'kept' : 'picked' })
           get().lockIn()
         })
     },

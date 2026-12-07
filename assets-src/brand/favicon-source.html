@@ -1,0 +1,37 @@
+<!doctype html>
+<html><head>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; background: transparent; }
+  #c { width: 512px; height: 512px; }
+</style>
+</head><body>
+<canvas id="c" width="512" height="512"></canvas>
+<script>
+async function draw() {
+  await document.fonts.load('400px Anton')
+  const c = document.getElementById('c'), ctx = c.getContext('2d'), S = 512
+  // rounded-square plate
+  const r = 112
+  ctx.beginPath(); ctx.roundRect(0, 0, S, S, r); ctx.closePath()
+  const bg = ctx.createRadialGradient(S / 2, S * 0.3, 20, S / 2, S / 2, S * 0.75)
+  bg.addColorStop(0, '#1a1030'); bg.addColorStop(1, '#05060b')
+  ctx.fillStyle = bg; ctx.fill()
+  // brand gradient
+  const g = ctx.createLinearGradient(S * 0.15, S * 0.1, S * 0.85, S * 0.9)
+  g.addColorStop(0, '#ffd34d'); g.addColorStop(0.55, '#ff3d8b'); g.addColorStop(1, '#38e1ff')
+  // inner ring (stadium rim)
+  ctx.save(); ctx.lineWidth = 22; ctx.strokeStyle = g
+  ctx.beginPath(); ctx.roundRect(30, 30, S - 60, S - 60, r - 28); ctx.stroke(); ctx.restore()
+  // glow + J
+  ctx.font = '400px Anton'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'
+  ctx.shadowColor = 'rgba(255,61,139,0.55)'; ctx.shadowBlur = 40
+  ctx.fillStyle = g
+  const m = ctx.measureText('J')
+  const h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent
+  ctx.fillText('J', S / 2 + 6, S / 2 + h / 2 - m.actualBoundingBoxDescent)
+  window.done = true
+}
+draw()
+</script>
+</body></html>

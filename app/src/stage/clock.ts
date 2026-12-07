@@ -14,7 +14,15 @@ export const onlineClock = (deadline: number) => Math.max(3, Math.min(CHOOSE_S, 
 export const canStillSend = (deadline: number) => deadline - Date.now() / 1000 > 14
 
 /** What a player reads when the clock beat them: never the contract's own error. */
-export const TIME_UP = "Time's up. A default move has been selected for you."
+export const TIME_UP = "Time's up. Your move reached the chain too late, so one was drawn for you."
+/**
+ * The clock ran out before you locked in. `kept`: what you had selected was sealed as it stood.
+ * `picked`: you hadn't chosen (or not everything), so the rest was chosen for you.
+ */
+export type TimedOut = false | 'kept' | 'picked'
+/** What the screen says about it. */
+export const timeUpText = (t: TimedOut) =>
+  t === 'kept' ? 'Your selection was sealed, just as you left it.' : 'You had not chosen, so a move was picked for you.'
 /** Did this move fail only because it arrived after the round closed? */
 export const isLate = (e: unknown) =>
   /NotPlaying|PlayingClosed|NotPicking|PickingClosed/.test(String((e as { reason?: string })?.reason ?? '') + String((e as Error)?.message ?? ''))

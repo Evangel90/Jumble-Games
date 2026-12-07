@@ -469,6 +469,34 @@
   "text": "Lena got there first! Find another tile!"
  },
  {
+  "group": "youTimeUpKept",
+  "who": "lead",
+  "hype": true,
+  "key": "you.timeup.kept.1",
+  "text": "Time's up! Your selection is sealed, just as you left it!"
+ },
+ {
+  "group": "youTimeUpKept",
+  "who": "lead",
+  "hype": true,
+  "key": "you.timeup.kept.2",
+  "text": "That's time! Your choice goes in exactly as it stands!"
+ },
+ {
+  "group": "youTimeUpPicked",
+  "who": "lead",
+  "hype": true,
+  "key": "you.timeup.picked.1",
+  "text": "Time's up! You hadn't chosen, so a move has been picked for you!"
+ },
+ {
+  "group": "youTimeUpPicked",
+  "who": "lead",
+  "hype": true,
+  "key": "you.timeup.picked.2",
+  "text": "That's time, and no choice from you! One is made for you!"
+ },
+ {
   "group": "tenSeconds",
   "who": "lead",
   "hype": true,
@@ -1512,83 +1540,6 @@
   "text": "Lena has made a move!"
  },
  {
-  "group": "p2scan",
-  "who": "lead",
-  "hype": true,
-  "key": "p2.scan.1.dami",
-  "text": "Dami uses the scan! A private look at one pillar!"
- },
- {
-  "group": "p2scan",
-  "who": "lead",
-  "hype": true,
-  "key": "p2.scan.1.rosa",
-  "text": "Rosa uses the scan! A private look at one pillar!"
- },
- {
-  "group": "p2scan",
-  "who": "lead",
-  "hype": true,
-  "key": "p2.scan.1.kenji",
-  "text": "Kenji uses the scan! A private look at one pillar!"
- },
- {
-  "group": "p2scan",
-  "who": "lead",
-  "hype": true,
-  "key": "p2.scan.1.aisha",
-  "text": "Aisha uses the scan! A private look at one pillar!"
- },
- {
-  "group": "p2scan",
-  "who": "lead",
-  "hype": true,
-  "key": "p2.scan.1.bjorn",
-  "text": "Bjorn uses the scan! A private look at one pillar!"
- },
- {
-  "group": "p2scan",
-  "who": "lead",
-  "hype": true,
-  "key": "p2.scan.1.priya",
-  "text": "Priya uses the scan! A private look at one pillar!"
- },
- {
-  "group": "p2scan",
-  "who": "lead",
-  "hype": true,
-  "key": "p2.scan.1.marcus",
-  "text": "Marcus uses the scan! A private look at one pillar!"
- },
- {
-  "group": "p2scan",
-  "who": "lead",
-  "hype": true,
-  "key": "p2.scan.1.lena",
-  "text": "Lena uses the scan! A private look at one pillar!"
- },
- {
-  "group": "p2youScan",
-  "who": "lead",
-  "hype": true,
-  "key": "p2.you.scan",
-  "text": "You're scanning! Only you will see the answer!"
- },
- {
-  "group": "p2scanSafe",
-  "who": "co",
-  "hype": false,
-  "key": "p2.scan.safe",
-  "text": "That pillar's safe. And only you know it."
- },
- {
-  "group": "p2scanBad",
-  "who": "co",
-  "hype": false,
-  "key": "p2.scan.bad",
-  "text": "Not that one! Good thing you looked first."
- },
- {
   "group": "p2lock",
   "who": "lead",
   "hype": true,
@@ -1624,6 +1575,41 @@
   "text": "The columns stay secret until the very end of the game."
  },
  {
+  "group": "p2checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.check.co.4",
+  "text": "Every column left its player's browser already encrypted. The chain is working on numbers it cannot read."
+ },
+ {
+  "group": "p2checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.check.co.5",
+  "text": "The answer is being opened by a network of key holders. No single one of them could decrypt it alone."
+ },
+ {
+  "group": "p2checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.check.co.6",
+  "text": "And anyone who falls gets a private hint. Left or right. Sealed for that one player."
+ },
+ {
+  "group": "p2checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.check.co.7",
+  "text": "Nothing about the path leaks here. One bit per player comes out. Moved up, or didn't."
+ },
+ {
+  "group": "p2checkCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.check.co.8",
+  "text": "This wait is what makes it fair, Max. The check runs on-chain, in the open, on encrypted values."
+ },
+ {
   "group": "p2checkLead",
   "who": "lead",
   "hype": true,
@@ -1636,6 +1622,216 @@
   "hype": true,
   "key": "p2.check.2",
   "text": "The pillars are straining!"
+ },
+ {
+  "group": "p2checkLead",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.check.3",
+  "text": "Nobody move! The pillars are deciding!"
+ },
+ {
+  "group": "p2checkLead",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.check.4",
+  "text": "Look at that drop! You would not catch me out there!"
+ },
+ {
+  "group": "p2checkLead",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.check.5",
+  "text": "The whole Dome is holding its breath!"
+ },
+ {
+  "group": "p2checkLead",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.check.6",
+  "text": "Any second now! Which pillars hold?"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.1.dami",
+  "text": "There's Dami, out on a pillar and not daring to look down!"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.1.rosa",
+  "text": "There's Rosa, out on a pillar and not daring to look down!"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.1.kenji",
+  "text": "There's Kenji, out on a pillar and not daring to look down!"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.1.aisha",
+  "text": "There's Aisha, out on a pillar and not daring to look down!"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.1.bjorn",
+  "text": "There's Bjorn, out on a pillar and not daring to look down!"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.1.priya",
+  "text": "There's Priya, out on a pillar and not daring to look down!"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.1.marcus",
+  "text": "There's Marcus, out on a pillar and not daring to look down!"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.1.lena",
+  "text": "There's Lena, out on a pillar and not daring to look down!"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.2.dami",
+  "text": "Dami looks calm out there. Confidence, or a very good poker face?"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.2.rosa",
+  "text": "Rosa looks calm out there. Confidence, or a very good poker face?"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.2.kenji",
+  "text": "Kenji looks calm out there. Confidence, or a very good poker face?"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.2.aisha",
+  "text": "Aisha looks calm out there. Confidence, or a very good poker face?"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.2.bjorn",
+  "text": "Bjorn looks calm out there. Confidence, or a very good poker face?"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.2.priya",
+  "text": "Priya looks calm out there. Confidence, or a very good poker face?"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.2.marcus",
+  "text": "Marcus looks calm out there. Confidence, or a very good poker face?"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wait.rival.2.lena",
+  "text": "Lena looks calm out there. Confidence, or a very good poker face?"
+ },
+ {
+  "group": "p2waitRival",
+  "who": "co",
+  "hype": false,
+  "key": "p2.wait.rival.4.dami",
+  "text": "Only Dami knows which pillar Dami picked. Whether it holds, nobody knows yet. Not even Dami."
+ },
+ {
+  "group": "p2waitRival",
+  "who": "co",
+  "hype": false,
+  "key": "p2.wait.rival.4.rosa",
+  "text": "Only Rosa knows which pillar Rosa picked. Whether it holds, nobody knows yet. Not even Rosa."
+ },
+ {
+  "group": "p2waitRival",
+  "who": "co",
+  "hype": false,
+  "key": "p2.wait.rival.4.kenji",
+  "text": "Only Kenji knows which pillar Kenji picked. Whether it holds, nobody knows yet. Not even Kenji."
+ },
+ {
+  "group": "p2waitRival",
+  "who": "co",
+  "hype": false,
+  "key": "p2.wait.rival.4.aisha",
+  "text": "Only Aisha knows which pillar Aisha picked. Whether it holds, nobody knows yet. Not even Aisha."
+ },
+ {
+  "group": "p2waitRival",
+  "who": "co",
+  "hype": false,
+  "key": "p2.wait.rival.4.bjorn",
+  "text": "Only Bjorn knows which pillar Bjorn picked. Whether it holds, nobody knows yet. Not even Bjorn."
+ },
+ {
+  "group": "p2waitRival",
+  "who": "co",
+  "hype": false,
+  "key": "p2.wait.rival.4.priya",
+  "text": "Only Priya knows which pillar Priya picked. Whether it holds, nobody knows yet. Not even Priya."
+ },
+ {
+  "group": "p2waitRival",
+  "who": "co",
+  "hype": false,
+  "key": "p2.wait.rival.4.marcus",
+  "text": "Only Marcus knows which pillar Marcus picked. Whether it holds, nobody knows yet. Not even Marcus."
+ },
+ {
+  "group": "p2waitRival",
+  "who": "co",
+  "hype": false,
+  "key": "p2.wait.rival.4.lena",
+  "text": "Only Lena knows which pillar Lena picked. Whether it holds, nobody knows yet. Not even Lena."
+ },
+ {
+  "group": "p2youJumped",
+  "who": "co",
+  "hype": false,
+  "key": "p2.you.jumped.1",
+  "text": "You're out there. Your column was encrypted before it ever left your screen."
+ },
+ {
+  "group": "p2youJumped",
+  "who": "co",
+  "hype": false,
+  "key": "p2.you.jumped.2",
+  "text": "That's your step, sealed. Nobody else can see which pillar you chose."
  },
  {
   "group": "p2adv",
@@ -2042,6 +2238,160 @@
   "hype": true,
   "key": "p2.over.2",
   "text": "That's the Hidden Path done! Two players go through to the final, the Cover Duel!"
+ },
+ {
+  "group": "p2wheel",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.1",
+  "text": "We have a tie for the final! It goes to the wheel!"
+ },
+ {
+  "group": "p2wheel",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.2",
+  "text": "Level for the last place! Bring out the wheel!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.1.dami",
+  "text": "It lands on Dami! Dami is in the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.1.rosa",
+  "text": "It lands on Rosa! Rosa is in the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.1.kenji",
+  "text": "It lands on Kenji! Kenji is in the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.1.aisha",
+  "text": "It lands on Aisha! Aisha is in the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.1.bjorn",
+  "text": "It lands on Bjorn! Bjorn is in the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.1.priya",
+  "text": "It lands on Priya! Priya is in the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.1.marcus",
+  "text": "It lands on Marcus! Marcus is in the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.1.lena",
+  "text": "It lands on Lena! Lena is in the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.2.dami",
+  "text": "The wheel picks Dami! Through to the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.2.rosa",
+  "text": "The wheel picks Rosa! Through to the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.2.kenji",
+  "text": "The wheel picks Kenji! Through to the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.2.aisha",
+  "text": "The wheel picks Aisha! Through to the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.2.bjorn",
+  "text": "The wheel picks Bjorn! Through to the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.2.priya",
+  "text": "The wheel picks Priya! Through to the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.2.marcus",
+  "text": "The wheel picks Marcus! Through to the final!"
+ },
+ {
+  "group": "p2wheelWin",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.wheel.win.2.lena",
+  "text": "The wheel picks Lena! Through to the final!"
+ },
+ {
+  "group": "p2youWheel",
+  "who": "lead",
+  "hype": true,
+  "key": "p2.you.wheel",
+  "text": "It's YOU! The wheel puts you in the final!"
+ },
+ {
+  "group": "p2tieCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.tie.co.2",
+  "text": "More players made it than there were places left. So the last place went to the wheel, and the wheel only shows encrypted randomness drawn on-chain. Nobody could see it coming, and nobody could steer it."
+ },
+ {
+  "group": "p2capTieCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.cap.tie.co.2",
+  "text": "The rounds were up, with runners level on distance for the last place. So it went to the wheel, and the wheel only shows encrypted randomness drawn on-chain. Nobody could steer it."
+ },
+ {
+  "group": "p2capCo",
+  "who": "co",
+  "hype": false,
+  "key": "p2.cap.co.1",
+  "text": "The rounds are up. From here it goes on distance. Whoever got furthest along the path takes the open place."
  },
  {
   "group": "p2youThrough",

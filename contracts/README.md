@@ -11,7 +11,7 @@ Solidity contracts for Jumble Games on Zama FHEVM (Ethereum Sepolia). Built from
 | `contracts/Tournament.sol`          | Rooms, seats (a game wallet or a bot), stages, the alive set, deadlines. No encrypted state.                                                                             |
 | `contracts/lib/RevealQueue.sol`     | Shared two-transaction public decryption: queue handles, then `finalize` with a KMS proof. Replay-guarded by a per-room nonce.                                           |
 | `contracts/games/TrapdoorFloor.sol` | Game 1: encrypted 32-tile floor, public picks, second-chance wheel.                                                                                                      |
-| `contracts/games/HiddenPath.sol`    | Game 2: encrypted path, encrypted columns, private scan.                                                                                                                 |
+| `contracts/games/HiddenPath.sol`    | Game 2: encrypted path, encrypted columns, private hint after a miss. |
 | `contracts/games/CoverDuel.sol`     | Game 3: sealed simultaneous moves, lives, sudden death, coin.                                                                                                            |
 | `contracts/test/*Harness.sol`       | Test-only subclasses that let a test set a known floor, path or move. Never deployed.                                                                                    |
 | `contracts/spike/RevealSpike.sol`   | The day-1 measurement contract: reveal latency, gas per FHE operation and the HCU depth limit. Kept because the numbers in the notes come from it. Not part of the game. |
@@ -25,7 +25,7 @@ export PATH=/opt/homebrew/opt/node@22/bin:$PATH   # or: nvm use 22
 cd contracts
 npm install
 npx hardhat compile
-npx hardhat test       # mock mode: 42 tests, prints a gas and HCU table per game
+npx hardhat test       # mock mode: 40 tests, prints a gas and HCU table per game
 ```
 
 Mock-mode gas comes from the plugin's mock host contracts; real Sepolia gas was 2.2 to 4.1 times higher for game

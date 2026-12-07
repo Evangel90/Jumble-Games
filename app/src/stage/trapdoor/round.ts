@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { SEATS } from '../../scene/jumbler/seats'
-import { CHOOSE_S as CHOOSE_DEFAULT, TIME_UP, canStillSend, isLate, onlineClock } from '../clock'
+import { CHOOSE_S as CHOOSE_DEFAULT, TIME_UP, canStillSend, isLate, onlineClock, type TimedOut } from '../clock'
 
 /**
  * Game 1 director, simulated. No chain yet: every phase and timing mirrors what the real
@@ -133,6 +133,8 @@ interface RoundState {
   isBot: boolean[]
   /** Your pick transaction is on its way. */
   sending: boolean
+  /** The clock ran out before you locked in: your move was sent for you (the booth says so). */
+  timedOut: TimedOut
   netError: string | null
   /** Unix seconds when picking closes (online). */
   deadline: number
@@ -265,6 +267,7 @@ export const useRound = create<RoundState>((set, get) => {
     const length = spectating ? Math.min(10, CHOOSE_S) : CHOOSE_S
     set({ inRound: [...alive] })
     addTrapdoors()
+    set({ timedOut: false })
     enter('choosing', length)
     // Bots pick in the open (D33). In the real game their tiles come from public randomness
     // when the round opens; here they walk out one by one in the first few seconds.
@@ -291,7 +294,9 @@ export const useRound = create<RoundState>((set, get) => {
     })
     later(gen, length, () => {
       if (get().phase !== 'choosing') return
-      if (!spectating && get().myPick === null) get().pick(randomOpenTile(new Set(get().botPlan)))
+      const had = get().myPick !== null
+      if (!spectating && !had) get().pick(randomOpenTile(new Set(get().botPlan)))
+      if (!spectating && get().inRound[ME]) set({ timedOut: had ? 'kept' : 'picked' })
       lock()
     })
   }
@@ -457,6 +462,7 @@ export const useRound = create<RoundState>((set, get) => {
     online: false,
     isBot: SEATS8.map((s) => s !== ME),
     sending: false,
+    timedOut: false,
     netError: null,
     deadline: 0,
     settled: false,
@@ -544,13 +550,16 @@ export const useRound = create<RoundState>((set, get) => {
       const plan = o.botTiles.map((t) => (t >= 0 && t < TILE_COUNT ? t : -1))
       set({ botPlan: plan })
       const length = onlineClock(o.deadline)
+      set({ timedOut: false })
       enter('choosing', length)
       // Out of time: this browser sends your move (your highlighted tile, or a random free one).
       if (o.deadline > 0)
         later(gen, length, () => {
           const st = get()
           if (st.phase !== 'choosing' || !st.inRound[ME] || st.picks[ME] >= 0 || st.sending || !canStillSend(o.deadline)) return
+          // The tile you had selected is the one that is sent; only with none selected is one picked for you.
           if (st.myPick === null) get().pick(randomOpenTile(new Set(st.botPlan.filter((t, s) => t >= 0 && st.isBot[s]))))
+          set({ timedOut: st.myPick === null ? 'picked' : 'kept' })
           get().lockIn()
         })
       const bots = shuffle(SEATS8.filter((s) => plan[s] >= 0 && o.alive[s]))

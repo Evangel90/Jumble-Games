@@ -117,7 +117,7 @@ Picks are public (D34), so Game 1 is the exception to the seat model above: a hu
 | **Dec 13** | Final Sepolia deploy, full playtest, **make the GitHub repo public** (private since Nov 26), **submit** | Video capture (real human voice-over), X post |
 
 **What to cut if we slip, in order:**
-1. Game 2 scan
+1. ~~Game 2 scan~~ (removed, D57)
 2. Bots avoiding human tiles (D29 fallback)
 3. Game 3 entirely (ship a polished two-stage tournament)
 
@@ -157,7 +157,7 @@ All four original questions are answered.
 
 ## 8. Status (2026-12-06)
 
-Done: all three games with mock tests, the Sepolia deploy (latest 2026-12-06, D52), online rooms, practice modes, prize-giving and end credits, the READMEs with the gas and HCU table.
+Done: all three games with mock tests, the Sepolia deploy (latest 2026-12-07, D57), online rooms, practice modes, prize-giving and end credits, the READMEs with the gas and HCU table.
 
 Still open:
 

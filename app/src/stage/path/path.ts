@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { ME } from '../trapdoor/round'
+import { ME, SPIN_LAND, SPIN_S, WHEEL_LEAD } from '../trapdoor/round'
 import type { ChainStep } from '../trapdoor/round'
 import { useShow } from '../show'
-import { CHOOSE_S as CHOOSE_DEFAULT, TIME_UP, canStillSend, isLate, onlineClock } from '../clock'
+import { CHOOSE_S as CHOOSE_DEFAULT, TIME_UP, canStillSend, isLate, onlineClock, type TimedOut } from '../clock'
 
 /**
  * Game 2 director, simulated (D35). Every phase mirrors the planned chain flow:
@@ -16,7 +16,6 @@ import { CHOOSE_S as CHOOSE_DEFAULT, TIME_UP, canStillSend, isLate, onlineClock 
  *   pillar crumbles, the cable catches you, you stay on your row (D7), and you alone learn
  *   which side the path is on (the hint).
  * - Columns are private. Everyone sees rows (who advanced), nobody sees columns.
- * - One private scan per player per game: test a pillar without stepping on it.
  * - The first 2 across go to Game 3. After 10 rounds, the furthest go (ties: random priority).
  */
 
@@ -75,11 +74,8 @@ const YOU_EXTRA = 1.6
 const RESULTS_S = 7
 /** Online, a round with only bots left to step: seconds on "choosing" while they're seen stepping out. */
 export const BOTS_ONLY_S = 6.5
-export const SCAN_S = 4.5
-/** Can't start a scan with less than this left on the clock. */
-export const SCAN_MIN_LEFT = 7
-/** Online a scan is an encrypt + transaction + private decrypt: it needs longer (the clock waits for one in flight). */
-export const scanMinLeft = (online: boolean) => (online ? 12 : SCAN_MIN_LEFT)
+/** The tie-break wheel: seconds from when it comes up until the finalists are announced. */
+export const drawLength = (spins: number) => WHEEL_LEAD + (spins - 1) * SPIN_S + SPIN_LAND + 2.4
 
 export type PathPhase = 'loading' | 'intro' | 'choosing' | 'stepping' | 'checking' | 'reveal' | 'results'
 
@@ -87,9 +83,14 @@ export type PathPhase = 'loading' | 'intro' | 'choosing' | 'stepping' | 'checkin
  * What *you* know privately about one pillar. A pillar that crumbled under you also carries
  * your hint once it's decrypted: the path is to its `left` or to its `right`.
  */
-export type Known = 'crumbled' | 'left' | 'right' | 'scanSafe' | 'scanUnsafe' | 'trail'
+export type Known = 'crumbled' | 'left' | 'right' | 'trail'
 export const isMiss = (k: Known | undefined) => k === 'crumbled' || k === 'left' || k === 'right'
 export const key = (row: number, col: number) => `${row}:${col}`
+/**
+ * You've jumped: your step is sent, or (online) still being encrypted and sent. You're on the
+ * pillar from the moment you press Jump; the chain catches up underneath you.
+ */
+export const jumped = (st: Pick<PathState, 'locked' | 'sending'>) => st.locked[ME] || st.sending
 
 interface PathState {
   phase: PathPhase
@@ -106,9 +107,6 @@ interface PathState {
   acrossIn: number[]
   /** Sent their step this round (public: a tx is visible, its column is not). */
   locked: boolean[]
-  scanUsed: boolean[]
-  /** Last scan by anyone, for the LED wall's "SCAN USED" flash (public fact). */
-  scanFlash: { seat: number; at: number } | null
 
   // ---- your private view --------------------------------------------------------------
   myPick: number | null
@@ -116,9 +114,6 @@ interface PathState {
   /** Your column on each row you've crossed. */
   trail: number[]
   known: Map<string, Known>
-  scanning: { row: number; col: number; at: number } | null
-  /** Result of your last scan, for the prompt. */
-  lastScan: { col: number; safe: boolean } | null
 
   // ---- the round's verdict ------------------------------------------------------------
   advanced: boolean[]
@@ -135,6 +130,8 @@ interface PathState {
   lastMiss: { round: number; row: number; col: number } | null
 
   advancing: number[] | null
+  /** A tie for a place in the final is being settled on the wheel: who is on it, who it picks (in spin order). */
+  draw: { tied: number[]; won: number[]; at: number } | null
   /** The path, public once Game 2 is over (the reveal). */
   shownPath: number[] | null
   chain: ChainStep[]
@@ -142,8 +139,10 @@ interface PathState {
   // ---- online (Sepolia) ----
   online: boolean
   isBot: boolean[]
-  /** Your step / scan transaction is on its way. */
+  /** Your step transaction is on its way. */
   sending: boolean
+  /** The clock ran out before you locked in: your move was sent for you (the booth says so). */
+  timedOut: TimedOut
   netError: string | null
   /** Results are on screen and the next round may open. */
   settled: boolean
@@ -151,9 +150,8 @@ interface PathState {
   goOnline: (isBot: boolean[]) => void
   netOpen: (o: { round: number; deadline: number; stepping: boolean[]; rows: number[]; instant?: boolean }) => void
   netStepped: (seat: number) => void
-  netScanned: (seat: number) => void
   netResolved: () => void
-  netRevealed: (r: { advanced: boolean[]; rows: number[]; advancing: number[] | null }) => void
+  netRevealed: (r: { advanced: boolean[]; rows: number[]; advancing: number[] | null; wheel?: number[] }) => void
   netPath: (path: number[]) => void
   netHint: (round: number, right: boolean) => void
   setMyStep: (col: number) => void
@@ -163,7 +161,6 @@ interface PathState {
   skipIntro: () => void
   setHover: (col: number | null) => void
   pick: (col: number) => void
-  scan: () => void
   lockIn: () => void
   replay: () => void
 }
@@ -179,11 +176,8 @@ export function padTrail(trail: number[], rowsCrossed: number) {
   return t
 }
 
-/** Online: the step and scan transactions (set by the chain driver). */
-export const pathHooks: {
-  step: ((col: number) => Promise<void>) | null
-  scan: ((row: number, col: number) => Promise<boolean>) | null
-} = { step: null, scan: null }
+/** Online: the step transaction (set by the chain driver). */
+export const pathHooks: { step: ((col: number) => Promise<void>) | null } = { step: null }
 
 // ---- hidden simulation state (the chain would hold these encrypted) -----------------
 /** The band's first column, per row. */
@@ -251,14 +245,10 @@ const fresh = (runners: number[]) => ({
   row: Array.from({ length: 8 }, (_, s) => (runners.includes(s) ? 0 : -1)),
   acrossIn: Array(8).fill(0),
   locked: Array(8).fill(false),
-  scanUsed: Array(8).fill(false),
-  scanFlash: null,
   myPick: null,
   hover: null,
   trail: [] as number[],
   known: new Map<string, Known>(),
-  scanning: null,
-  lastScan: null,
   advanced: Array(8).fill(false),
   revealOrder: [] as number[],
   revealed: 0,
@@ -268,6 +258,7 @@ const fresh = (runners: number[]) => ({
   myHint: null,
   lastMiss: null,
   advancing: null,
+  draw: null,
   shownPath: null,
   chain: [] as ChainStep[],
 })
@@ -299,6 +290,7 @@ export const usePath = create<PathState>((set, get) => {
     const round = get().round + 1
     go('choosing', CHOOSE_S, {
       round,
+      timedOut: false,
       locked: Array(8).fill(false),
       advanced: Array(8).fill(false),
       myPick: null,
@@ -307,7 +299,6 @@ export const usePath = create<PathState>((set, get) => {
       revealOrder: [],
       revealed: 0,
       revealAt: Array(8).fill(0),
-      lastScan: null,
       chain: [],
     })
     // Bots send their steps one by one. Their columns stay private, only "sent" is public.
@@ -326,7 +317,9 @@ export const usePath = create<PathState>((set, get) => {
     later(CHOOSE_S, () => {
       if (get().phase !== 'choosing') return
       if (playing() && !get().locked[ME]) {
-        if (get().myPick === null) set({ myPick: randomOpen() })
+        const had = get().myPick !== null
+        if (!had) set({ myPick: randomOpen() })
+        set({ timedOut: had ? 'kept' : 'picked' })
         get().lockIn()
       }
     })
@@ -335,7 +328,7 @@ export const usePath = create<PathState>((set, get) => {
   const botPicks = new Map<number, number>()
   const isKnownBad = (row: number, col: number) => {
     const k = get().known.get(key(row, col))
-    return isMiss(k) || k === 'scanUnsafe'
+    return isMiss(k)
   }
   /** A random pillar in your next row that what you know hasn't ruled out. */
   const randomOpen = () => {
@@ -350,7 +343,7 @@ export const usePath = create<PathState>((set, get) => {
     const st = get()
     if (st.phase !== 'choosing') return
     if (!active().every((s) => st.locked[s])) return
-    go('stepping', STEP_S, { chain: CHAIN(), scanning: null })
+    go('stepping', STEP_S, { chain: CHAIN() })
     step(0, 'done')
     step(1, 'active')
     later(STEP_S, () => {
@@ -410,6 +403,18 @@ export const usePath = create<PathState>((set, get) => {
     set({ row, known, trail, acrossIn, revealAt, lastMiss, revealed: st.revealed + 1, revealedAt: now() })
   }
 
+  /**
+   * The game is over. A tie for a place goes to the wheel first (its result is already fixed: the
+   * spin shows it), and only then are the two finalists announced.
+   */
+  function finish(advancing: number[], after: Partial<PathState>, before: Partial<PathState> = {}, spinOrder?: number[]) {
+    const d = howDecided({ ...get(), ...before }, advancing)
+    if (d.kind !== 'draw' && d.kind !== 'capDraw') return go('results', 0, { ...before, ...after, advancing, chain: [] })
+    const won = spinOrder?.length ? spinOrder.filter((s) => d.tied.includes(s)) : d.won
+    go('results', 0, { ...before, draw: { tied: d.tied, won: won.length ? won : d.won, at: now() }, chain: [] })
+    later(drawLength(d.won.length), () => set({ ...after, advancing }))
+  }
+
   function settle() {
     step(4, 'done')
     const st = get()
@@ -420,7 +425,7 @@ export const usePath = create<PathState>((set, get) => {
       priority.indexOf(a) - priority.indexOf(b)
     if (across.length >= TO_GAME3 || st.round >= ROUND_CAP || active().length === 0) {
       const advancing = [...st.runners].sort(rank).slice(0, TO_GAME3)
-      go('results', 0, { advancing, shownPath: [...path], chain: [] })
+      finish(advancing, { shownPath: [...path] })
       return
     }
     go('results', RESULTS_S, { chain: [] })
@@ -434,6 +439,7 @@ export const usePath = create<PathState>((set, get) => {
     online: false,
     isBot: Array.from({ length: 8 }, (_, s) => s !== ME),
     sending: false,
+    timedOut: false,
     netError: null,
     settled: false,
     setLoaded: () => {
@@ -455,48 +461,13 @@ export const usePath = create<PathState>((set, get) => {
     setHover: (hover) => set({ hover }),
     pick: (col) => {
       const st = get()
-      if (st.phase !== 'choosing' || !playing() || st.locked[ME]) return
+      if (st.phase !== 'choosing' || !playing() || jumped(st)) return
       if (isKnownBad(st.row[ME], col)) return
       set({ myPick: col })
     },
-    scan: () => {
-      const st = get()
-      if (st.phase !== 'choosing' || st.myPick === null || st.scanUsed[ME] || st.scanning || st.locked[ME]) return
-      if (st.phaseLength - (now() - st.phaseAt) < scanMinLeft(st.online)) return
-      const row = st.row[ME]
-      const col = st.myPick
-      const scanUsed = [...st.scanUsed]
-      scanUsed[ME] = true
-      set({ scanning: { row, col, at: now() }, scanUsed, scanFlash: { seat: ME, at: now() } })
-      if (st.online) {
-        set({ netError: null })
-        pathHooks.scan!(row, col)
-          .then((safe) => {
-            const known = new Map(get().known)
-            known.set(key(row, col), safe ? 'scanSafe' : 'scanUnsafe')
-            const keep = get().myPick === col && !get().locked[ME]
-            set({ known, scanning: null, lastScan: { col, safe }, myPick: safe && keep ? col : keep ? null : get().myPick })
-          })
-          .catch((e: Error) => {
-            const used = /ScanUsed/.test(e.message)
-            const scanUsed2 = [...get().scanUsed]
-            scanUsed2[ME] = used
-            set({ scanning: null, scanUsed: scanUsed2, netError: e.message })
-          })
-        return
-      }
-      later(SCAN_S, () => {
-        const s2 = get()
-        if (!s2.scanning) return
-        const safe = isSafe(row, col)
-        const known = new Map(s2.known)
-        known.set(key(row, col), safe ? 'scanSafe' : 'scanUnsafe')
-        set({ known, scanning: null, lastScan: { col, safe }, myPick: safe ? col : null })
-      })
-    },
     lockIn: () => {
       const st = get()
-      if (st.phase !== 'choosing' || st.myPick === null || st.locked[ME] || st.scanning) return
+      if (st.phase !== 'choosing' || st.myPick === null || st.locked[ME]) return
       if (st.online) {
         if (st.sending) return
         const col = st.myPick
@@ -536,9 +507,9 @@ export const usePath = create<PathState>((set, get) => {
         revealOrder: [],
         revealed: 0,
         revealAt: Array(8).fill(0),
-        lastScan: null,
-        chain: [],
+          chain: [],
         sending: false,
+        timedOut: false,
         netError: null,
         settled: false,
       })
@@ -555,13 +526,13 @@ export const usePath = create<PathState>((set, get) => {
         else later(1.6 + k * 1.1 + Math.random() * 0.8, lock)
       })
       // Out of time: this browser sends your step (your highlighted pillar, or a random untried one).
-      // A scan still in flight is allowed to finish first.
       const timeUp = () => {
         const st = get()
         if (st.phase !== 'choosing' || st.round !== o.round || !playing() || st.locked[ME] || st.sending) return
         if (!canStillSend(o.deadline)) return
-        if (st.scanning) return void later(0.5, timeUp)
+        // The pillar you had selected is the one that is sent; only with none selected is one picked for you.
         if (st.myPick === null) set({ myPick: randomOpen() })
+        set({ timedOut: st.myPick === null ? 'picked' : 'kept' })
         get().lockIn()
       }
       if (o.deadline > 0) later(get().phaseLength, timeUp)
@@ -573,13 +544,6 @@ export const usePath = create<PathState>((set, get) => {
       locked[seat] = true
       set({ locked, ...(seat === ME ? { sending: false } : {}) })
     },
-    netScanned: (seat) => {
-      const st = get()
-      if (seat === ME || st.scanUsed[seat]) return
-      const scanUsed = [...st.scanUsed]
-      scanUsed[seat] = true
-      set({ scanUsed, scanFlash: { seat, at: now() } })
-    },
     setMyStep: (col) => set({ myStep: col, myPick: col }),
     netResolved: () => {
       const st = get()
@@ -587,7 +551,7 @@ export const usePath = create<PathState>((set, get) => {
       clearTimers()
       const locked = st.runners.map(() => true)
       void locked
-      go('stepping', STEP_S, { chain: CHAIN(), scanning: null, locked: Array.from({ length: 8 }, (_, s) => st.runners.includes(s) && st.row[s] < PROWS) })
+      go('stepping', STEP_S, { chain: CHAIN(), locked: Array.from({ length: 8 }, (_, s) => st.runners.includes(s) && st.row[s] < PROWS) })
       step(0, 'done')
       step(1, 'done')
       step(2, 'done')
@@ -627,7 +591,7 @@ export const usePath = create<PathState>((set, get) => {
         const row = get().runners.reduce((acc, s) => ((acc[s] = r.rows[s]), acc), Array(8).fill(-1) as number[])
         const trail = row[ME] > 0 ? padTrail(get().trail, row[ME]) : get().trail
         if (r.advancing) {
-          go('results', 0, { row, trail, advancing: r.advancing, chain: [] })
+          finish(r.advancing, {}, { row, trail }, r.wheel)
         } else {
           go('results', RESULTS_S, { row, trail, chain: [] })
           later(3.5, () => set({ settled: true }))
@@ -657,6 +621,46 @@ export const usePath = create<PathState>((set, get) => {
 
 if (import.meta.env.DEV) (window as unknown as { __pathStore: typeof usePath }).__pathStore = usePath
 
+// ---- how the two finalists were decided ---------------------------------------------------
+export interface Decided {
+  /**
+   * first: the first two across. draw: more crossed in the deciding round than places were left.
+   * cap: the rounds ran out and the furthest take the open places. capDraw: as cap, with a tie at the cut.
+   */
+  kind: 'first' | 'draw' | 'cap' | 'capDraw'
+  /** Runners level for the place(s) the draw settled, and the ones it picked. */
+  tied: number[]
+  won: number[]
+  /** Places the draw had to fill. */
+  places: number
+  /** capDraw: the row the tied runners were on. */
+  row: number
+}
+
+/**
+ * Why these two go through, worked out from what everyone can see (rows, and the round each
+ * runner got across). The rule, on-chain and in practice: a runner who is across keeps their
+ * place; if more cross in one round than places are left, a random draw picks among them; when
+ * the rounds run out the furthest runners take what is left, with the same draw for a tie.
+ */
+export function howDecided(st: Pick<PathState, 'runners' | 'row' | 'acrossIn' | 'round'>, advancing: number[]): Decided {
+  const across = st.runners.filter((s) => st.row[s] >= PROWS)
+  const none = { tied: [] as number[], won: [] as number[], places: 0, row: 0 }
+  if (across.length >= TO_GAME3) {
+    const now = across.filter((s) => st.acrossIn[s] === st.round)
+    const places = TO_GAME3 - (across.length - now.length)
+    if (places > 0 && now.length > places) return { kind: 'draw', tied: now, won: now.filter((s) => advancing.includes(s)), places, row: PROWS }
+    return { kind: 'first', ...none }
+  }
+  const rest = st.runners.filter((s) => st.row[s] < PROWS).sort((a, b) => st.row[b] - st.row[a])
+  const open = TO_GAME3 - across.length
+  const cut = st.row[rest[open - 1]]
+  const group = rest.filter((s) => st.row[s] === cut)
+  const need = open - rest.filter((s) => st.row[s] > cut).length
+  if (group.length > need) return { kind: 'capDraw', tied: group, won: group.filter((s) => advancing.includes(s)), places: need, row: cut }
+  return { kind: 'cap', ...none }
+}
+
 // ---- your odds: what you can deduce, made visible ----------------------------------------
 /** Drift from one row's band start to the next, as the path generator does it (clamped). */
 function drift(prob: number[]) {
@@ -670,7 +674,7 @@ function drift(prob: number[]) {
 
 /** Does a band starting at `s` agree with what you know about the pillar at `col`? */
 function agrees(s: number, col: number, k: Known) {
-  if (k === 'trail' || k === 'scanSafe') return onBand(s, col)
+  if (k === 'trail') return onBand(s, col)
   if (k === 'left') return s + SAFE_W - 1 < col
   if (k === 'right') return s > col
   return !onBand(s, col)
@@ -678,7 +682,7 @@ function agrees(s: number, col: number, k: Known) {
 
 /**
  * For each pillar in your next row: the chance it's safe, given only what *you* know
- * (your own steps, misses, hints and scan). A forward filter over the band's hidden start.
+ * (your own steps, misses and hints). A forward filter over the band's hidden start.
  */
 export function myOdds(st: Pick<PathState, 'row' | 'known'>): number[] {
   const target = st.row[ME]
