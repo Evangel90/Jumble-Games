@@ -155,11 +155,11 @@ describe("CoverDuel (Game 3, mock) + full tournament", function () {
     const [n1, , h1] = await floor.pendingReveal(roomId);
     const r1 = await fhevm.publicDecrypt([...h1]);
     const handoff = await mined(floor.finalize(roomId, n1, r1.abiEncodedClearValues, r1.decryptionProof));
-    record(gasRows, "TrapdoorFloor.finalize() -> HiddenPath.onStageStart (2 bots)", 26 + 2, handoff);
+    record(gasRows, "TrapdoorFloor.finalize() -> HiddenPath.onStageStart (2 bots)", 26, handoff);
     expect(await tournament.stageOf(roomId)).to.eq(2n);
     expect(Number(await tournament.aliveOf(roomId))).to.eq(0x0f);
 
-    // Game 2: columns 5..7 safe; bots 2, 3 pick 255..1 (always a miss).
+    // Game 2: columns 5 and 6 safe; bots 2, 3 are forced onto column 0 (always a miss).
     await mined(path.forcePath(roomId, [5, 5, 5, 5, 5]));
     await mined(path.forceAnchor(roomId, 2, 0));
     await mined(path.forceAnchor(roomId, 3, 0));
@@ -171,7 +171,7 @@ describe("CoverDuel (Game 3, mock) + full tournament", function () {
         const phase = Number((await path.getGame(roomId)).phase);
         if (s === alice)
           expect(phase).to.eq(1); // still Picking: waits for bob
-        else record(gasRows, "HiddenPath.step() [last human -> resolve, 2 humans + 2 bots]", 2 + 10 + 20, rc);
+        else record(gasRows, "HiddenPath.step() [last human -> resolve, 2 humans + 2 bots]", 2 + 12 + 30, rc);
       }
       const [n, , h] = await path.pendingReveal(roomId);
       const res = await fhevm.publicDecrypt([...h]);
@@ -474,8 +474,8 @@ describe("CoverDuel (Game 3, mock) + full tournament", function () {
     const [n1, , h1] = await floor.pendingReveal(roomId);
     const r1 = await fhevm.publicDecrypt([...h1]);
     const handoff = await mined(floor.finalize(roomId, n1, r1.abiEncodedClearValues, r1.decryptionProof));
-    // Game 1 ends (4 bots) -> Game 2 path + 4 bot memories + a bots-only round 1 resolve, all in one tx.
-    record(gasRows, "TrapdoorFloor.finalize() -> HiddenPath start + bots-only round 1", 26 + 4 + 2 + 40, handoff);
+    // Game 1 ends (4 bots) -> Game 2 path + a bots-only round 1 resolve (11 ops a bot), all in one tx.
+    record(gasRows, "TrapdoorFloor.finalize() -> HiddenPath start + bots-only round 1", 26 + 2 + 44, handoff);
     expect(Number(await tournament.aliveOf(roomId))).to.eq(0xf0);
     expect(await tournament.stageOf(roomId)).to.eq(2n);
 
@@ -490,7 +490,7 @@ describe("CoverDuel (Game 3, mock) + full tournament", function () {
       if (stage === 2 && Number(await tournament.stageOf(roomId)) === 2) {
         const bots = Number((await path.getGame(roomId)).stepping);
         const n = bots.toString(2).split("1").length - 1;
-        record(gasRows, `HiddenPath.finalize() [opens + resolves bots-only, ${n} bots]`, 2 + 10 * n, rc);
+        record(gasRows, `HiddenPath.finalize() [opens + resolves bots-only, ${n} bots]`, 2 + 15 * n, rc);
       }
       if (stage === 3 && Number(await tournament.stageOf(roomId)) === 3) {
         record(gasRows, "CoverDuel.finalize() [opens + resolves bot vs bot]", 8, rc);

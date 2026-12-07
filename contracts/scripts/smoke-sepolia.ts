@@ -264,6 +264,16 @@ async function game2(t: Tournament, path: HiddenPath, me: string) {
     }
     for (const e of events(path, frc, "RoundOpened")) log(`  round ${e.args.round} opened`);
   }
+  // The private hint for that step: only this account can decrypt it (true = the path is to the right).
+  const hinted = events(path, sent.rc, "Hinted").find((e) => Number(e.args.seat) === DEPLOYER_SEAT);
+  if (hinted) {
+    const tHint = Date.now();
+    const [signer] = await ethers.getSigners();
+    const right = await fhevm.userDecryptEbool(hinted.args.hint as string, pathAddr, signer);
+    log(
+      `  hint decrypted for you alone in ${sec(Date.now() - tHint)}: the path is ${right ? "to the right of" : "at or to the left of"} column ${col}`,
+    );
+  }
 }
 
 // ------------------------------------------------------------------ main

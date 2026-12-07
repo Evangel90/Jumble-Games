@@ -9,7 +9,7 @@ import { GasRow, bit, events, has, mined, popcount, printGas, record, rejects, s
 
 const ROUND_SECONDS = 120;
 const ROWS = 5;
-const MAX_ROUNDS = 8;
+const MAX_ROUNDS = 10;
 
 enum Phase {
   None,
@@ -30,8 +30,8 @@ type GameView = {
   rows: number[];
 };
 
-/** FHE ops of a resolve (see HiddenPath._resolve): 2 + 5 per human + 10 per bot. */
-const resolveOps = (humans: number, bots: number) => 2 + 5 * humans + 10 * bots;
+/** FHE ops of a resolve (see HiddenPath._resolve): 2 + 6 per human + 15 per free bot after round 1. */
+const resolveOps = (humans: number, bots: number) => 2 + 6 * humans + 15 * bots;
 const PATH_OPS = 26;
 
 describe("HiddenPath (Game 2, mock)", function () {
@@ -134,15 +134,15 @@ describe("HiddenPath (Game 2, mock)", function () {
 
   // ------------------------------------------------------------------ tests
 
-  it("draws a valid path: centres in 1..6 (bands 0..5), drift at most 2 per row", async function () {
+  it("draws a valid path: band starts in 0..6 (2 safe pillars per row), drift at most 2 per row", async function () {
     this.timeout(120_000);
     const seen = new Set<number>();
     for (let n = 0; n < 12; n++) {
       const { roomId, receipt } = await practice();
-      record(gasRows, "createPracticeRoom(2) [path + bot memory]", PATH_OPS + 3, receipt);
+      record(gasRows, "createPracticeRoom(2) [path]", PATH_OPS, receipt);
       const b = await bands(roomId);
       for (let r = 0; r < ROWS; r++) {
-        expect(b[r]).to.be.within(0, 5);
+        expect(b[r]).to.be.within(0, 6);
         seen.add(b[r]);
         if (r > 0) expect(Math.abs(b[r] - b[r - 1])).to.be.lessThanOrEqual(2);
       }
@@ -157,17 +157,17 @@ describe("HiddenPath (Game 2, mock)", function () {
 
   it("checks steps on ciphertexts: band edges are safe, neighbours and off-board columns miss", async function () {
     const { roomId } = await practice();
-    await mined(path.forcePath(roomId, [2, 2, 2, 2, 2])); // centre 3: columns 2, 3, 4 safe
-    await forceBots(roomId, 7); // bot picks 6..8: always a miss, never updates memory
+    await mined(path.forcePath(roomId, [2, 2, 2, 2, 2])); // columns 2 and 3 safe
+    await forceBots(roomId, 7); // every bot steps on column 7: always a miss
     // [column, expected safe]
     const plan: [number, boolean][] = [
       [1, false],
       [2, true],
-      [5, false],
-      [4, true],
+      [4, false],
+      [3, true],
       [255, false],
       [8, false],
-      [3, true],
+      [2, true],
     ];
     let row = 0;
     for (const [col, safe] of plan) {
@@ -211,6 +211,12 @@ describe("HiddenPath (Game 2, mock)", function () {
       expect(await rejects(fhevm.publicDecrypt([h]))).to.eq(true);
     }
 
+    // Her hint is hers alone too, and exists only once the round has resolved (it can't guide a re-step).
+    const hint = await path.hintHandle(roomId, 0);
+    expect(await fhevm.userDecryptEbool(hint, pathAddress, alice)).to.eq(false); // column 3 is not left of band 2
+    expect(await rejects(fhevm.userDecryptEbool(hint, pathAddress, bob))).to.eq(true);
+    expect(await rejects(fhevm.publicDecrypt([hint]))).to.eq(true);
+
     // The only queued handle is the packed verdict: low byte = advanced seats, nothing about columns.
     const d = await decryptPending(roomId);
     expect(d.advanced).to.eq(0x01);
@@ -235,7 +241,7 @@ describe("HiddenPath (Game 2, mock)", function () {
       .to.be.revertedWithCustomError(path, "BadRow")
       .withArgs(0);
 
-    const tx = await scan(roomId, alice, 3, 4);
+    const tx = await scan(roomId, alice, 3, 3);
     const receipt = await tx.wait();
     record(gasRows, "scan()", 2, receipt!);
     const ev = events(path, receipt!, "Scanned")[0];
@@ -279,10 +285,11 @@ describe("HiddenPath (Game 2, mock)", function () {
     expect((await game(roomId)).phase).to.eq(Phase.Revealing);
     await expect(path.advance(roomId)).to.be.revertedWithCustomError(path, "NotPicking");
 
-    // The auto column is a real column (0..7) that nobody but the contract can read.
+    // The auto column is a real column (0..7) that only its player can read (their hint is about it).
     const pick = await path.pickHandle(roomId, 0);
-    expect(Number(await fhevm.debugger.decryptEuint(FhevmType.euint8, pick))).to.be.within(0, 7);
-    expect(await rejects(fhevm.userDecryptEuint(FhevmType.euint8, pick, pathAddress, alice))).to.eq(true);
+    expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, pick, pathAddress, alice))).to.be.within(0, 7);
+    expect(await rejects(fhevm.userDecryptEuint(FhevmType.euint8, pick, pathAddress, bob))).to.eq(true);
+    expect(await rejects(fhevm.publicDecrypt([pick]))).to.eq(true);
     await finalize(roomId);
     expect((await game(roomId)).round).to.eq(2);
   });
@@ -293,7 +300,7 @@ describe("HiddenPath (Game 2, mock)", function () {
     await mined(path.forcePath(roomId, forced));
     let last;
     for (let r = 0; r < ROWS; r++) {
-      // Bots pick anchor-1..anchor+1, so anchor = band+1 (the centre) is always safe.
+      // A forced bot steps on exactly that column: band+1 is the second safe pillar.
       await forceBots(roomId, forced[r] + 1);
       await step(roomId, alice, forced[r] + 1);
       last = await finalize(roomId);
@@ -323,8 +330,8 @@ describe("HiddenPath (Game 2, mock)", function () {
 
   it("one crosser, then a later crosser takes the last place (no wheel)", async function () {
     const { roomId } = await practice();
-    await mined(path.forcePath(roomId, [5, 5, 5, 5, 5])); // columns 5..7 safe
-    // Bot 1 misses round 1, then walks the path from round 2 (anchor 6 -> picks 5..7). Bots 2-3 always miss.
+    await mined(path.forcePath(roomId, [5, 5, 5, 5, 5])); // columns 5 and 6 safe
+    // Bot 1 misses round 1, then walks the path from round 2 (forced onto column 6). Bots 2-3 always miss.
     for (let r = 0; r < ROWS; r++) {
       await forceBots(roomId, r === 0 ? 0 : 6, [1]);
       await forceBots(roomId, 0, [2, 3]);
@@ -349,11 +356,11 @@ describe("HiddenPath (Game 2, mock)", function () {
     expect(Number(await tournament.aliveOf(roomId))).to.eq(0x03);
   });
 
-  it("round cap (8): the furthest runners take the places; a tie at the cut goes to the wheel", async function () {
+  it("round cap (10): the furthest runners take the places; a tie at the cut goes to the wheel", async function () {
     this.timeout(120_000);
     const { roomId } = await practice();
-    await mined(path.forcePath(roomId, [5, 5, 5, 5, 5])); // columns 5..7 safe
-    // Rounds 1-2: bots 1 and 2 are steered onto the path (anchor 6 -> picks 5..7), bot 3 always misses.
+    await mined(path.forcePath(roomId, [5, 5, 5, 5, 5])); // columns 5 and 6 safe
+    // Rounds 1-2: bots 1 and 2 are steered onto the path (forced onto column 6), bot 3 always misses.
     for (let r = 0; r < 2; r++) {
       await forceBots(roomId, 6, [1, 2]);
       await forceBots(roomId, 0, [3]);
@@ -361,7 +368,7 @@ describe("HiddenPath (Game 2, mock)", function () {
       const f = await finalize(roomId);
       expect(f.advanced).to.eq(0x07);
     }
-    // From round 3 every bot misses (a miss keeps the anchor, so this sticks).
+    // From round 3 every bot misses (forced onto column 0 until told otherwise).
     await forceBots(roomId, 0);
     for (let r = 2; r < ROWS; r++) {
       await step(roomId, alice, 6);
@@ -371,7 +378,7 @@ describe("HiddenPath (Game 2, mock)", function () {
     expect(g.crossed).to.eq(0x01);
     expect(g.rows.slice(0, 4)).to.deep.eq([5, 2, 2, 0]);
 
-    // Rounds 6..8 are bots-only: each is opened and resolved inside the previous finalize.
+    // Rounds 6..10 are bots-only: each is opened and resolved inside the previous finalize.
     let f;
     while ((await game(roomId)).phase !== Phase.Done) {
       f = await finalize(roomId);
@@ -408,6 +415,74 @@ describe("HiddenPath (Game 2, mock)", function () {
     expect(g.rows.slice(0, 4)).to.deep.eq([2, 1, 0, 0]);
     expect(events(path, f.receipt, "WheelSpun").length).to.eq(0);
     expect(Number(await tournament.aliveOf(roomId))).to.eq(0x03);
+  });
+
+  it("the hint: after a miss only that player learns which side the path is on", async function () {
+    const { roomId } = await practice();
+    await mined(path.forcePath(roomId, [3, 3, 3, 3, 3])); // columns 3 and 4 safe
+    await forceBots(roomId, 7);
+    // [column, advanced, path is to the right]
+    const plan: [number, boolean, boolean][] = [
+      [1, false, true],
+      [6, false, false],
+      [2, false, true],
+      [5, false, false],
+      [9, false, false], // off the board reads as "to the left"
+      [4, true, false],
+    ];
+    for (const [col, safe, right] of plan) {
+      const rc = await step(roomId, alice, col);
+      const hinted = events(path, rc, "Hinted");
+      expect(hinted.length).to.eq(1); // humans only: bots get no handle anyone can read
+      expect(Number(hinted[0].args.seat)).to.eq(0);
+      const handle = hinted[0].args.hint as string;
+      expect(handle).to.eq(await path.hintHandle(roomId, 0));
+      expect(await fhevm.userDecryptEbool(handle, pathAddress, alice), `column ${col}`).to.eq(right);
+      expect(await rejects(fhevm.userDecryptEbool(handle, pathAddress, bob))).to.eq(true);
+      expect(await rejects(fhevm.publicDecrypt([handle]))).to.eq(true);
+      expect(has((await finalize(roomId)).advanced, 0)).to.eq(safe);
+    }
+  });
+
+  it("bots close in on the path after a miss and can't be stranded", async function () {
+    this.timeout(120_000);
+    const memory = async (roomId: bigint, seat: number) =>
+      Number(await fhevm.debugger.decryptEuint(FhevmType.euint8, await path.memoryHandle(roomId, seat)));
+
+    // The path hugs the right edge (columns 6 and 7); every bot's first step lands on column 0.
+    const far = await practice();
+    await mined(path.forcePath(far.roomId, [6, 6, 6, 6, 6]));
+    await forceBots(far.roomId, 0);
+    await step(far.roomId, alice, 0);
+    expect((await finalize(far.roomId)).advanced).to.eq(0);
+    // A miss with the path to the right: each bot now means to try 2 columns further right.
+    for (const s of [1, 2, 3]) {
+      expect(await memory(far.roomId, s)).to.eq(2);
+      await mined(path.setMemory(far.roomId, s, 2)); // same plan, free to choose again
+    }
+    // Free bots land within a column of their plan and move 2 towards the path after each miss, so from
+    // column 2 the worst case reaches column 6 on the 6th try: round 7.
+    for (let r = 2; r <= 7 && (await game(far.roomId)).phase !== Phase.Done; r++) {
+      await step(far.roomId, alice, 0);
+      await finalize(far.roomId);
+    }
+    const g = await game(far.roomId);
+    if (g.phase !== Phase.Done) expect(Math.min(...g.rows.slice(1, 4))).to.be.greaterThan(0);
+    else expect(Math.max(...g.rows.slice(1, 4))).to.eq(ROWS);
+
+    // The other way: the path on the left edge (columns 0 and 1), a first step on column 7.
+    const near = await practice();
+    await mined(path.forcePath(near.roomId, [0, 0, 0, 0, 0]));
+    await forceBots(near.roomId, 7);
+    await step(near.roomId, alice, 7);
+    expect((await finalize(near.roomId)).advanced).to.eq(0);
+    for (const s of [1, 2, 3]) expect(await memory(near.roomId, s)).to.eq(5);
+
+    // A pillar that holds becomes the plan for the next row.
+    await forceBots(near.roomId, 1);
+    await step(near.roomId, alice, 7);
+    expect((await finalize(near.roomId)).advanced).to.eq(0x0e);
+    for (const s of [1, 2, 3]) expect(await memory(near.roomId, s)).to.eq(1);
   });
 
   it("practice games with free-running bots always end with exactly 2 advancing (and measure gas)", async function () {

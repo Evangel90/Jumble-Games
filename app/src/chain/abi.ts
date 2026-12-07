@@ -1762,6 +1762,37 @@ export const hiddenPathAbi = [
         "internalType": "uint256",
         "name": "roomId",
         "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "round",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "seat",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "hint",
+        "type": "bytes32"
+      }
+    ],
+    "name": "Hinted",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "roomId",
+        "type": "uint256"
       }
     ],
     "name": "PathDrawn",
@@ -2068,7 +2099,7 @@ export const hiddenPathAbi = [
   },
   {
     "inputs": [],
-    "name": "BOT_START_ANCHOR",
+    "name": "BOT_STRIDE",
     "outputs": [
       {
         "internalType": "uint8",
@@ -2121,6 +2152,19 @@ export const hiddenPathAbi = [
   {
     "inputs": [],
     "name": "ROWS",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "SAFE_WIDTH",
     "outputs": [
       {
         "internalType": "uint8",
@@ -2252,6 +2296,30 @@ export const hiddenPathAbi = [
         "internalType": "uint8[8]",
         "name": "rows",
         "type": "uint8[8]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "roomId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint8",
+        "name": "seat",
+        "type": "uint8"
+      }
+    ],
+    "name": "hintHandle",
+    "outputs": [
+      {
+        "internalType": "ebool",
+        "name": "",
+        "type": "bytes32"
       }
     ],
     "stateMutability": "view",

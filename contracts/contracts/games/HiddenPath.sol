@@ -7,11 +7,11 @@ import {RevealQueue} from "../lib/RevealQueue.sol";
 import {IGameModule, ITournament} from "../interfaces/IJumble.sol";
 
 /// @title HiddenPath (Game 2)
-/// @notice 4 runners cross 8 columns x 5 rows of pillars (D6, D35). The path is encrypted: per row a hidden
-///         centre column in 1..6 (0-indexed), drifting at most 2 columns from the previous row; a pillar is safe
-///         iff it is within 1 column of the centre, so every row has exactly 3 safe pillars. The contract stores
-///         each row's *band start* `b = centre - 1` (0..5): column `c` is safe iff `(c - b) mod 256 <= 2`, which
-///         also turns any off-board column (8..255) into a miss without an extra range check.
+/// @notice 4 runners cross 8 columns x 5 rows of pillars (D6, D35, D52). The path is encrypted: per row a hidden
+///         *band start* `b` in 0..6, drifting at most 2 columns from the previous row. The two pillars `b` and
+///         `b + 1` are safe, so every row has exactly 2 safe pillars: column `c` is safe iff
+///         `(c - b) mod 256 <= 1`, which also turns any off-board column (8..255) into a miss without an extra
+///         range check.
 ///
 ///         Round flow (one round = 2 transactions, as in Game 1):
 ///         - Round open (inside `onStageStart` or the previous `finalize`): sets the deadline.
@@ -19,13 +19,15 @@ import {IGameModule, ITournament} from "../interfaces/IJumble.sol";
 ///           Columns are encrypted inputs and are never decrypted publicly. The last active human's step
 ///           resolves the round in the same tx; after the deadline anyone may call `advance(room)`, which draws
 ///           a random encrypted column for every human who missed it.
-///         - Resolve: bots draw their encrypted column from their encrypted memory (their last safe column +-1);
-///           each step is checked on ciphertexts; the "advanced" bits of all runners are packed into the low
-///           byte of one euint32 whose upper 24 bits are fresh randomness (the tie-break priority, D5/D30).
-///           That single handle is the round's only public reveal.
+///         - Resolve: each step is checked on ciphertexts. Every human also gets a private **hint**, an ebool
+///           only they can decrypt: is the path to the right of the column I stepped on? It is computed here,
+///           when the round can no longer change, so it can't be used to try a column and take it back.
+///           A bot plays by the same information (see `_botStep`). The "advanced" bits of all runners are
+///           packed into the low byte of one euint32 whose upper 24 bits are fresh randomness (the tie-break
+///           priority, D5/D30). That single handle is the round's only public reveal.
 ///         - `finalize` (RevealQueue): advancing runners move one row. The first 2 to cross (5 rows) go to
-///           Game 3. If more cross in one round than places are left, the wheel picks among them. After 8 rounds
-///           (D8) the furthest runners fill the places, ties by the wheel.
+///           Game 3. If more cross in one round than places are left, the wheel picks among them. After 10
+///           rounds (D8, D52) the furthest runners fill the places, ties by the wheel.
 ///         - Scan (once per runner per game): a private test of one pillar, decrypted for that player only.
 ///         - At game end the path is made publicly decryptable for the replay (`PathPublished`).
 contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
@@ -33,9 +35,12 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
     uint8 public constant COLUMNS = 8;
     uint8 public constant ROWS = 5;
     uint8 public constant ADVANCING = 2;
-    uint8 public constant MAX_ROUNDS = 8;
-    /// @notice Bots start with this remembered column (their first pick is anchor - 1 .. anchor + 1).
-    uint8 public constant BOT_START_ANCHOR = 3;
+    uint8 public constant MAX_ROUNDS = 10;
+    /// @notice Safe pillars per row: the band start and the pillar to its right.
+    uint8 public constant SAFE_WIDTH = 2;
+    /// @notice After a miss a bot moves this many columns towards the path (the band's width, so it can't
+    ///         step over it).
+    uint8 public constant BOT_STRIDE = 2;
 
     enum Phase {
         None,
@@ -56,7 +61,8 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
         uint8[8] rows; // rows crossed per seat (0..5); public
         euint8[5] band; // encrypted band start (centre - 1) per row
         euint8[8] picks; // this round's encrypted column per seat
-        euint8[8] anchors; // bot memory: last safe column
+        euint8[8] anchors; // bot memory: the column it means to try next
+        ebool[8] hints; // last round's hint per human seat: is the path to the right? (theirs alone)
         ebool[8] scans; // scan result per seat (user-decryptable by that player only)
     }
 
@@ -73,6 +79,9 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
     /// @notice A runner locked in a step (`auto_`: random column drawn after the deadline). The column stays
     ///         encrypted; see `pickHandle` (user-decryptable by that player only).
     event Stepped(uint256 indexed roomId, uint8 round, uint8 seat, bool auto_);
+    /// @notice A human's private hint for this round's step (decryptable by that player only): true = the path
+    ///         is to the right of the column they stepped on. Only tells them something if they missed.
+    event Hinted(uint256 indexed roomId, uint8 round, uint8 seat, bytes32 hint);
     event Scanned(uint256 indexed roomId, uint8 seat, uint8 row, bytes32 result);
     event RoundResolved(uint256 indexed roomId, uint8 round, uint256 revealNonce, uint8 stepping);
     event RoundRevealed(uint256 indexed roomId, uint8 round, uint8 advanced, uint8[8] rows, uint8 crossed);
@@ -99,7 +108,7 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
     // ------------------------------------------------------------------ entry points
 
     /// @inheritdoc IGameModule
-    /// @dev FHE ops: 26 for the path + 1 trivial encryption per bot runner (+ a bots-only resolve).
+    /// @dev FHE ops: 26 for the path (+ a bots-only resolve).
     function onStageStart(uint256 roomId) external {
         if (msg.sender != address(tournament)) revert NotTournament();
         Game storage g = _games[roomId];
@@ -109,13 +118,6 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
         _drawPath(g);
         emit PathDrawn(roomId);
 
-        uint8 botRunners = g.runners & g.bots;
-        for (uint8 i = 0; i < SEATS; i++) {
-            if ((botRunners >> i) & 1 == 0) continue;
-            euint8 a = FHE.asEuint8(BOT_START_ANCHOR);
-            FHE.allowThis(a);
-            g.anchors[i] = a;
-        }
         _openRound(roomId, g);
     }
 
@@ -158,7 +160,7 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
     }
 
     /// @notice After the deadline anyone may resolve the round: every active human who did not step gets a
-    ///         random encrypted column (0..7).
+    ///         random encrypted column (0..7), which they alone may decrypt (so their hint means something).
     function advance(uint256 roomId) external {
         Game storage g = _games[roomId];
         if (g.phase != Phase.Picking) revert NotPicking(roomId);
@@ -169,6 +171,7 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
             if ((missing >> i) & 1 == 0) continue;
             euint8 col = FHE.randEuint8(COLUMNS);
             FHE.allowThis(col);
+            FHE.allow(col, tournament.playerOf(roomId, i));
             g.picks[i] = col;
             emit Stepped(roomId, g.round, i, true);
         }
@@ -210,6 +213,11 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
         return _games[roomId].picks[seat];
     }
 
+    /// @notice The hint for the last resolved step of `seat` (user-decryptable by that player only).
+    function hintHandle(uint256 roomId, uint8 seat) external view returns (ebool) {
+        return _games[roomId].hints[seat];
+    }
+
     /// @notice The scan result of `seat` (user-decryptable by that player only).
     function scanHandle(uint256 roomId, uint8 seat) external view returns (ebool) {
         return _games[roomId].scans[seat];
@@ -217,15 +225,16 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
 
     // ------------------------------------------------------------------ game logic
 
-    /// @dev Row 0: b = rand % 6. Row r+1: b' = clamp(b + (rand % 5) - 2, 0, 5), computed as
-    ///      min(max(b + d, 2), 7) - 2 so nothing underflows. FHE ops: 2 + 4 x 6 = 26.
+    /// @dev Row 0: b = rand % 7. Row r+1: b' = clamp(b + (rand % 5) - 2, 0, 6), computed as
+    ///      min(max(b + d, 2), 8) - 2 so nothing underflows. FHE ops: 2 + 4 x 6 = 26.
     function _drawPath(Game storage g) private {
-        euint8 b = FHE.rem(FHE.randEuint8(), 6);
+        uint8 starts = COLUMNS - SAFE_WIDTH + 1;
+        euint8 b = FHE.rem(FHE.randEuint8(), starts);
         FHE.allowThis(b);
         g.band[0] = b;
         for (uint8 r = 1; r < ROWS; r++) {
             euint8 t = FHE.add(b, FHE.rem(FHE.randEuint8(), 5));
-            b = FHE.sub(FHE.min(FHE.max(t, 2), 7), 2);
+            b = FHE.sub(FHE.min(FHE.max(t, 2), starts + 1), 2);
             FHE.allowThis(b);
             g.band[r] = b;
         }
@@ -246,19 +255,26 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
         if (g.stepping & ~g.bots == 0) _resolve(roomId, g);
     }
 
-    /// @dev FHE ops: 2 (rand, and) + 5 per human (sub, le, cast, shl, or) + 10 per bot
-    ///      (rand, rem, add, sub for the column; sub, le; select for memory; cast, shl, or).
+    /// @dev FHE ops: 2 (rand, and) + 6 per human (sub, le, lt, cast, shl, or) + up to 15 per bot (`_botStep`).
     function _resolve(uint256 roomId, Game storage g) private {
         uint8 stepping = g.stepping;
+        uint8 round = g.round;
         // Low byte: advanced bits (filled below). Upper 24 bits: tie-break randomness.
         euint32 verdict = FHE.and(FHE.randEuint32(), uint32(0xFFFFFF00));
         for (uint8 i = 0; i < SEATS; i++) {
             if ((stepping >> i) & 1 == 0) continue;
             ebool ok;
             if ((g.bots >> i) & 1 == 1) {
-                ok = _botStep(g, i);
+                ok = _botStep(roomId, g, i);
             } else {
-                ok = _isSafe(g.picks[i], g.band[g.rows[i]]);
+                euint8 band = g.band[g.rows[i]];
+                ok = _isSafe(g.picks[i], band);
+                // The hint, for this player's eyes only. An off-board column reads as "to the left".
+                ebool right = FHE.lt(g.picks[i], band);
+                FHE.allowThis(right);
+                FHE.allow(right, tournament.playerOf(roomId, i));
+                g.hints[i] = right;
+                emit Hinted(roomId, round, i, FHE.toBytes32(right));
             }
             euint32 b = FHE.asEuint32(ok);
             if (i > 0) b = FHE.shl(b, i);
@@ -270,23 +286,39 @@ contract HiddenPath is ZamaEthereumConfig, RevealQueue, IGameModule {
         bytes32[] memory handles = new bytes32[](1);
         handles[0] = FHE.toBytes32(verdict);
         uint256 nonce = _queueReveal(roomId, handles);
-        emit RoundResolved(roomId, g.round, nonce, stepping);
+        emit RoundResolved(roomId, round, nonce, stepping);
     }
 
-    /// @dev Bot move: anchor - 1 + (rand % 3), i.e. its last safe column +-1 (an off-board column is a miss).
-    ///      The anchor moves to the new column on success.
-    function _botStep(Game storage g, uint8 i) private returns (ebool ok) {
-        euint8 anchor = g.anchors[i];
-        euint8 col = FHE.sub(FHE.add(anchor, FHE.rem(FHE.randEuint8(), 3)), 1);
-        ok = _isSafe(col, g.band[g.rows[i]]);
-        euint8 next = FHE.select(ok, col, anchor);
+    /// @dev A bot steps, then plans its next step from the same two facts a human gets: did the pillar hold,
+    ///      and if not, which way is the path. Held: it means to try that column again on the next row. Missed:
+    ///      it moves BOT_STRIDE columns towards the path. The band is BOT_STRIDE wide, so that move can't step
+    ///      over it, and a bot always closes in: it can't be stranded. FHE ops: 2 (sub, le) + lt + add + sub +
+    ///      2 selects = 7, plus the column.
+    function _botStep(uint256 roomId, Game storage g, uint8 i) private returns (ebool ok) {
+        euint8 band = g.band[g.rows[i]];
+        euint8 col = _botColumn(roomId, g, i);
+        ok = _isSafe(col, band);
+        // col - BOT_STRIDE is only chosen when the path is to the left, where col >= 2.
+        euint8 towards = FHE.select(FHE.lt(col, band), FHE.add(col, BOT_STRIDE), FHE.sub(col, BOT_STRIDE));
+        euint8 next = FHE.select(ok, col, towards);
         FHE.allowThis(next);
         g.anchors[i] = next;
     }
 
-    /// @dev Safe iff col - bandStart (mod 256) is 0, 1 or 2. FHE ops: 2.
+    /// @dev A bot's column. Round 1 (nothing known yet): a uniform random column, so every band is equally
+    ///      likely to be hit. After that: the column it planned, but it is not a machine: a quarter of the time
+    ///      it lands one column to the left, a quarter one to the right (two random bits, kept on the board at
+    ///      the left edge so nothing wraps below 0). FHE ops: 1, or 5 (2 rand, add, max, sub).
+    function _botColumn(uint256, Game storage g, uint8 i) internal virtual returns (euint8) {
+        if (g.round == 1) return FHE.randEuint8(COLUMNS);
+        euint8 left = FHE.randEuint8(2);
+        euint8 t = FHE.add(g.anchors[i], FHE.randEuint8(2));
+        return FHE.sub(FHE.max(t, left), left);
+    }
+
+    /// @dev Safe iff col - bandStart (mod 256) is below SAFE_WIDTH. FHE ops: 2.
     function _isSafe(euint8 col, euint8 bandStart) private returns (ebool) {
-        return FHE.le(FHE.sub(col, bandStart), 2);
+        return FHE.le(FHE.sub(col, bandStart), SAFE_WIDTH - 1);
     }
 
     /// @dev Cleartext: (uint32 verdict). Low byte = advanced seats; bytes 1..3 = wheel randomness.
