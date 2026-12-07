@@ -7,14 +7,18 @@ import { CAST, ME } from './trapdoor/round'
  */
 export type GameNo = 1 | 2 | 3
 
+const query = new URLSearchParams(window.location.search)
+/** `?game=2&watch`: practice Game 2 from the audience (four others play), as when you fall in Game 1. */
+const watchOnly = query.has('watch')
+
 function practiceRunners() {
   const others = CAST.map((c) => c.seat)
     .filter((s) => s !== ME)
     .sort(() => Math.random() - 0.5)
-  return [ME, ...others.slice(0, 3)].sort((a, b) => a - b)
+  return (watchOnly ? others.slice(0, 4) : [ME, ...others.slice(0, 3)]).sort((a, b) => a - b)
 }
 
-const want = new URLSearchParams(window.location.search).get('game')
+const want = query.get('game')
 const start: GameNo = want === '3' ? 3 : want === '2' ? 2 : 1
 
 export const useShow = create<{

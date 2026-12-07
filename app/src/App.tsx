@@ -21,6 +21,7 @@ import { SoundUnlock } from './stage/SoundUnlock'
  *   /?room=N          join / rejoin online room N
  *   /?practice        straight into the offline practice (Game 1)
  *   /?game=2|3        offline practice of Game 2 / the final
+ *   /?game=2&watch    offline Game 2 seen from the audience (you didn't qualify)
  *   /?view=cast       cast + animation check
  *   /?view=robot      the old robot placeholder
  */

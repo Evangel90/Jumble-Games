@@ -6,7 +6,7 @@ The commentary is a football-style two-person booth:
 
 The voices are **generated** with Kokoro, an open-source text-to-speech model (Apache-2.0), by `tools/audio/make_voice.py`. The demo video's narration is a real person (see the brief). Players can switch the commentary voice off with **V**; captions stay on.
 
-There are 353 lines in total. This file is generated from `app/src/audio/lines.ts`.
+There are 356 lines in total. This file is generated from `app/src/audio/lines.ts`.
 
 | Who | Key | Line |
 |---|---|---|
@@ -200,14 +200,14 @@ There are 353 lines in total. This file is generated from `app/src/audio/lines.t
 | Nia | `over.co.1` | And the rest of that floor stays encrypted until the tournament is over. Nobody knows how close they came. |
 | Max | `p2.intro.1` | Welcome to game two, the Hidden Path! Four players, five rows of pillars, and a path that nobody can see! |
 | Max | `p2.intro.2` | The floor is gone! In its place, the Hidden Path! Pillars, fog, and one safe way across! |
-| Nia | `p2.intro.co.1` | Each row has three safe pillars side by side, and that band only shifts two columns from row to row. The path itself is encrypted on-chain. |
+| Nia | `p2.intro.co.3` | Each row has just two safe pillars, side by side, and that pair only shifts two columns from row to row. The path itself is encrypted on-chain. |
 | Nia | `p2.intro.co.2` | And here's the twist, Max. Every step is encrypted. We'll see who moves up a row, but never which pillar they used. |
 | Max | `p2.spectate.1` | You're watching this one. Four players, one hidden path! |
 | Max | `p2.choose.1` | Pick your pillar! Choose wisely! |
 | Max | `p2.choose.2` | Out into the fog! Where will they step? |
 | Max | `p2.again.1` | Next round! Back out into the fog! |
 | Max | `p2.again.2` | Here we go again! Pick your pillar! |
-| Nia | `p2.round.co.1` | Remember, a miss tells you where the band isn't. That's information. |
+| Nia | `p2.round.co.4` | Remember, a miss comes with a hint. Left or right. And only the player who fell gets to see it. |
 | Nia | `p2.round.co.2` | Nobody can copy anyone here. Every column is private. |
 | Nia | `p2.round.co.3` | The players only learn from their own steps. Nobody else gives anything away. |
 | Max | `p2.sent.1.dami` | Dami's step is in! |
@@ -295,9 +295,12 @@ There are 353 lines in total. This file is generated from `app/src/audio/lines.t
 | Max | `p2.you.next` | And now... your step! |
 | Max | `p2.you.adv` | Solid! You're up a row! |
 | Max | `p2.you.miss` | It crumbles! Hang on, the cable's got you! |
+| Nia | `p2.hint.left` | Your hint is in, and only you can read it. The path is to your left. |
+| Nia | `p2.hint.right` | Your hint is in, and only you can read it. The path is to your right. |
 | Max | `p2.you.across` | YOU'RE ACROSS! What a crossing! |
 | Nia | `p2.results.co.1` | Nobody knows which pillars the others used. Only where they are. |
 | Nia | `p2.results.co.2` | Every miss is a clue, but only for the player who made it. |
+| Nia | `p2.results.co.3` | Each fall came with a private hint. The contract worked it out on encrypted numbers, and only that player can open it. |
 | Max | `p2.over.2` | That's the Hidden Path done! Two players go through to the final, the Cover Duel! |
 | Max | `p2.you.through` | And you're in the final! Game three awaits! |
 | Max | `p2.you.out` | So close! That's the end of the road for you. |

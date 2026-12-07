@@ -13,7 +13,7 @@ const GAMES = [
     n: 2,
     name: 'Hidden Path',
     who: '4 players · 2 go through',
-    text: 'Cross five rows of pillars. Only a hidden path three pillars wide holds, drifting from row to row. Your column stays encrypted, so rivals see how far you got but never where you stepped. One private scan per game tests a pillar for your eyes only.',
+    text: 'Cross five rows of pillars. Only two pillars in each row hold, side by side, and that pair drifts from row to row. Your column stays encrypted, so rivals see how far you got but never where you stepped. Miss, and you alone learn which side the path is on. One private scan per game tests a pillar for your eyes only. First two across go through; after 10 rounds, the furthest.',
   },
   {
     n: 3,

@@ -1,6 +1,6 @@
 import type { Abi, Hex } from 'viem'
 import { ME } from '../../stage/trapdoor/round'
-import { pathHooks, usePath } from '../../stage/path/path'
+import { BOTS_ONLY_S, PROWS, pathHooks, usePath } from '../../stage/path/path'
 import { hiddenPathAbi } from '../abi'
 import { ADDR, publicClient } from '../config'
 import type { RoomEvent } from '../logs'
@@ -51,8 +51,14 @@ function ready(item: QueueItem) {
       if (st.phase === 'results') return st.settled
       return st.round === 0
     case 'stepped':
-    case 'resolved':
       return st.phase === 'choosing' && st.round === item.round
+    case 'resolved': {
+      if (st.phase !== 'choosing' || st.round !== item.round) return false
+      // Bots only: the chain resolved the round in the transaction that opened it. Hold the cut to
+      // "encrypted" until every runner has been seen stepping out (netOpen staggers them over ~6 s).
+      const humanStepping = st.runners.some((s) => !st.isBot[s] && st.row[s] < PROWS)
+      return humanStepping || since >= BOTS_ONLY_S
+    }
     case 'revealed':
       return (st.phase === 'stepping' || st.phase === 'checking') && st.round === item.round
     default:
@@ -68,9 +74,19 @@ function push(kind: Kind, item: QueueItem) {
 async function showPath(bands: readonly Hex[]) {
   try {
     const r = await decryptPublic([...bands])
-    P().netPath(bands.map((h) => Number(r.clearValues[h as keyof typeof r.clearValues] as bigint) + 1))
+    P().netPath(bands.map((h) => Number(r.clearValues[h as keyof typeof r.clearValues] as bigint)))
   } catch (e) {
     console.warn('path decrypt failed', e)
+  }
+}
+
+/** Your hint for a round: is the path to the right of the column you stepped on? Only this browser can read it. */
+async function readHint(round: number, handle: Hex) {
+  try {
+    const r = await decryptMine([{ handle, contract: ADDR.path }])
+    P().netHint(round, Boolean(r[handle]))
+  } catch (e) {
+    console.warn('could not decrypt your hint', e)
   }
 }
 
@@ -122,6 +138,9 @@ function onGroups(groups: RoomEvent[][]) {
             }
           },
         })
+      } else if (e.name === 'Hinted') {
+        // Yours alone: decrypt it now, show it when (and only if) your pillar crumbles.
+        if (num(a.seat) === ME) void readHint(num(a.round), a.hint as Hex)
       } else if (e.name === 'Scanned') {
         // Public fact only (who scanned); the result is theirs alone.
         P().netScanned(num(a.seat))

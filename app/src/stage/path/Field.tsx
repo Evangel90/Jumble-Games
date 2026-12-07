@@ -11,13 +11,16 @@ import {
   MISS_HANG,
   PCOLS,
   PROWS,
+  SAFE_W,
   START_Z,
   colX,
+  isMiss,
   key,
   myOdds,
   rowZ,
   runwayOf,
   usePath,
+  watching,
 } from './path'
 
 // ---- shared geometry -------------------------------------------------------------------------
@@ -341,7 +344,7 @@ function FieldPillar({ row, col }: { row: number; col: number }) {
     const waitingPhase = st.phase === 'choosing' || st.phase === 'stepping' || st.phase === 'checking' || (st.phase === 'reveal' && !revealedMe)
     const mineNow = nextRow && st.myPick === col && st.locked[ME] && waitingPhase
 
-    if (k === 'crumbled') {
+    if (isMiss(k)) {
       l.shatterT = st.phase === 'reveal' && st.myStep === col && nextRow && revealedMe ? now() - st.revealAt[ME] - MISS_HANG : 99
       l.strain = l.shatterT < 0 ? 1 : 0
       return
@@ -731,12 +734,13 @@ function PathReveal() {
     const st = usePath.getState()
     const g = group.current
     if (!g) return
-    g.visible = !!st.shownPath
-    if (!st.shownPath) return
+    // Nobody to show it to on the field when you're watching: the field isn't on the set.
+    g.visible = !!st.shownPath && !watching(st.runners)
+    if (!g.visible) return
     const since = now() - st.phaseAt
     g.children.forEach((m, i) => {
-      const row = Math.floor(i / 3)
-      const col = st.shownPath![row] - 1 + (i % 3)
+      const row = Math.floor(i / SAFE_W)
+      const col = st.shownPath![row] + (i % SAFE_W)
       m.position.set(colX(col), 0.03, rowZ(row))
       const on = Math.min(1, Math.max(0, (since - 3 - row * 0.6) * 2))
       ;((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = on * 0.85
@@ -744,7 +748,7 @@ function PathReveal() {
   })
   return (
     <group ref={group}>
-      {Array.from({ length: PROWS * 3 }, (_, i) => (
+      {Array.from({ length: PROWS * SAFE_W }, (_, i) => (
         <mesh key={i} rotation-x={-Math.PI / 2}>
           <circleGeometry args={[CAP_R * 0.8, 6]} />
           <meshBasicMaterial color="#5cf08a" transparent opacity={0} toneMapped={false} depthWrite={false} />
@@ -754,10 +758,44 @@ function PathReveal() {
   )
 }
 
+/**
+ * Your hints, where only you can see them: over each pillar that crumbled under you in the row
+ * you're on, an arrow points to the side the path is on.
+ */
+const arrowGeo = new THREE.ConeGeometry(0.2, 0.46, 3)
+const arrowMat = new THREE.MeshBasicMaterial({ color: '#38e1ff', toneMapped: false, transparent: true, opacity: 0.95 })
+function HintArrows() {
+  const group = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = group.current
+    if (!g) return
+    const st = usePath.getState()
+    const row = st.row[ME]
+    const show = row >= 0 && row < PROWS && (st.phase === 'choosing' || st.phase === 'results') && !st.shownPath
+    g.children.forEach((m, col) => {
+      const k = show ? st.known.get(key(row, col)) : undefined
+      m.visible = k === 'left' || k === 'right'
+      if (!m.visible) return
+      const dir = k === 'right' ? 1 : -1
+      m.position.set(colX(col) + dir * (0.12 + 0.1 * Math.sin(clock.elapsedTime * 4)), 0.5, rowZ(row))
+      m.rotation.set(0, 0, (-dir * Math.PI) / 2)
+    })
+  })
+  return (
+    <group ref={group}>
+      {Array.from({ length: PCOLS }, (_, c) => (
+        <mesh key={c} geometry={arrowGeo} material={arrowMat} visible={false} />
+      ))}
+    </group>
+  )
+}
+
 export function PathField() {
+  // The 8×5 field is yours alone (it shows what you know). Watching, the runways take its place.
+  const mine = usePath((s) => !watching(s.runners))
   return (
     <group>
-      {Array.from({ length: PROWS }, (_, r) => Array.from({ length: PCOLS }, (_, c) => <FieldPillar key={`${r}-${c}`} row={r} col={c} />))}
+      {mine && Array.from({ length: PROWS }, (_, r) => Array.from({ length: PCOLS }, (_, c) => <FieldPillar key={`${r}-${c}`} row={r} col={c} />))}
       <Runways />
       <Chasm />
       <Platform z0={START_Z} z1={START_Z + 3.8} />
@@ -765,6 +803,7 @@ export function PathField() {
       <Gantry />
       <FinishArch />
       <PathReveal />
+      {mine && <HintArrows />}
       <Sparks />
     </group>
   )

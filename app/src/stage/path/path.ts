@@ -9,24 +9,28 @@ import { CHOOSE_S as CHOOSE_DEFAULT, TIME_UP, canStillSend, isLate, onlineClock 
  * step tx with an encrypted column (~10 s to mine) → the contract checks it against the
  * encrypted path → the KMS decrypts one yes/no per player → reveal.
  *
- * Rules:
- * - 8 columns × 5 rows of pillars. Each row has a hidden centre; the pillars within one
- *   column of it are safe (3 per row). The centre drifts at most 2 columns per row and
- *   stays off the edges, so every row has exactly 3 safe pillars.
+ * Rules (D35, D52):
+ * - 8 columns × 5 rows of pillars. Each row hides 2 safe pillars side by side (a band). The
+ *   band shifts at most 2 columns from one row to the next.
  * - Every round each player picks a pillar in their next row. Safe: step across. Miss: the
- *   pillar crumbles, the cable catches you, you stay on your row (D7).
+ *   pillar crumbles, the cable catches you, you stay on your row (D7), and you alone learn
+ *   which side the path is on (the hint).
  * - Columns are private. Everyone sees rows (who advanced), nobody sees columns.
  * - One private scan per player per game: test a pillar without stepping on it.
- * - The first 2 across go to Game 3. After 8 rounds, the furthest go (ties: random priority).
+ * - The first 2 across go to Game 3. After 10 rounds, the furthest go (ties: random priority).
  */
 
 export const PCOLS = 8
 export const PROWS = 5
-export const ROUND_CAP = 8
+export const ROUND_CAP = 10
 export const TO_GAME3 = 2
-/** Safe if |column − centre| ≤ SAFE_HALF. */
-export const SAFE_HALF = 1
+/** Safe pillars per row: the band's first column and the one to its right. */
+export const SAFE_W = 2
+/** Possible first columns of a band (0..STARTS−1). */
+export const STARTS = PCOLS - SAFE_W + 1
 export const DRIFT = 2
+/** Is `col` on a band that starts at `start`? */
+export const onBand = (start: number, col: number) => col >= start && col < start + SAFE_W
 
 export const COL_GAP = 1.3
 export const ROW_GAP = 2.3
@@ -45,9 +49,15 @@ export const FINISH_STAND_Z = FINISH_Z - 1.4
 /** A miss: seconds of wobble on the pillar before it shatters. */
 export const MISS_HANG = 0.45
 
+/** Watching (you didn't make Game 2): the four runways stand side by side, centre stage, where your field would be. */
+export const WATCH_X = [-4.5, -1.5, 1.5, 4.5]
+/** You're not one of the runners: you're in the audience for this game. */
+export const watching = (runners: number[]) => !runners.includes(ME)
+
 /** Who crosses a runway (everyone but you; everyone if you're watching), and where. */
 export function runwayOf(seat: number, runners: number[]): number | null {
-  if (seat === ME && runners.includes(ME)) return null
+  if (watching(runners)) return WATCH_X[runners.indexOf(seat)] ?? WATCH_X[0]
+  if (seat === ME) return null
   const others = runners.filter((s) => s !== ME)
   return RUNWAY_X[others.indexOf(seat)] ?? RUNWAY_X[0]
 }
@@ -63,6 +73,8 @@ const BEAT = 3.1
 /** Extra suspense before your own result. */
 const YOU_EXTRA = 1.6
 const RESULTS_S = 7
+/** Online, a round with only bots left to step: seconds on "choosing" while they're seen stepping out. */
+export const BOTS_ONLY_S = 6.5
 export const SCAN_S = 4.5
 /** Can't start a scan with less than this left on the clock. */
 export const SCAN_MIN_LEFT = 7
@@ -71,8 +83,12 @@ export const scanMinLeft = (online: boolean) => (online ? 12 : SCAN_MIN_LEFT)
 
 export type PathPhase = 'loading' | 'intro' | 'choosing' | 'stepping' | 'checking' | 'reveal' | 'results'
 
-/** What *you* know privately about one pillar. */
-export type Known = 'crumbled' | 'scanSafe' | 'scanUnsafe' | 'trail'
+/**
+ * What *you* know privately about one pillar. A pillar that crumbled under you also carries
+ * your hint once it's decrypted: the path is to its `left` or to its `right`.
+ */
+export type Known = 'crumbled' | 'left' | 'right' | 'scanSafe' | 'scanUnsafe' | 'trail'
+export const isMiss = (k: Known | undefined) => k === 'crumbled' || k === 'left' || k === 'right'
 export const key = (row: number, col: number) => `${row}:${col}`
 
 interface PathState {
@@ -113,6 +129,10 @@ interface PathState {
   revealAt: number[]
   /** Your step this round (column), kept for the crumble animation. */
   myStep: number | null
+  /** Your hint for a round's step, decrypted for you alone: is the path to the right of it? */
+  myHint: { round: number; right: boolean } | null
+  /** Your last miss, so a hint that decrypts after the reveal still lands on the right pillar. */
+  lastMiss: { round: number; row: number; col: number } | null
 
   advancing: number[] | null
   /** The path, public once Game 2 is over (the reveal). */
@@ -135,6 +155,7 @@ interface PathState {
   netResolved: () => void
   netRevealed: (r: { advanced: boolean[]; rows: number[]; advancing: number[] | null }) => void
   netPath: (path: number[]) => void
+  netHint: (round: number, right: boolean) => void
   setMyStep: (col: number) => void
 
   setLoaded: () => void
@@ -165,10 +186,11 @@ export const pathHooks: {
 } = { step: null, scan: null }
 
 // ---- hidden simulation state (the chain would hold these encrypted) -----------------
+/** The band's first column, per row. */
 let path: number[] = []
 let priority: number[] = []
-/** Each bot's private reasoning: the centres still possible for its next row. */
-const minds = new Map<number, Set<number>>()
+/** Each bot's plan: the column it means to try next (as on-chain, HiddenPath._botStep). */
+const plans = new Map<number, number>()
 const timers: number[] = []
 const now = () => performance.now() / 1000
 const later = (s: number, fn: () => void) => timers.push(window.setTimeout(fn, s * 1000))
@@ -184,56 +206,32 @@ const shuffle = <T,>(a: T[]) => {
   return b
 }
 
-const CENTRES = () => new Set([1, 2, 3, 4, 5, 6])
-const isSafe = (row: number, col: number) => Math.abs(col - path[row]) <= SAFE_HALF
+const isSafe = (row: number, col: number) => onBand(path[row], col)
 
 function makePath() {
-  const p = [1 + Math.floor(Math.random() * 6)]
+  const p = [Math.floor(Math.random() * STARTS)]
   for (let r = 1; r < PROWS; r++) {
     const d = Math.floor(Math.random() * (2 * DRIFT + 1)) - DRIFT
-    p.push(Math.min(6, Math.max(1, p[r - 1] + d)))
+    p.push(Math.min(STARTS - 1, Math.max(0, p[r - 1] + d)))
   }
   return p
 }
 
-/** Columns that cover the most still-possible centres. */
-function bestCols(S: Set<number>) {
-  const score = Array.from({ length: PCOLS }, (_, c) => [...S].filter((s) => Math.abs(c - s) <= SAFE_HALF).length)
-  const top = Math.max(...score)
-  return { top, cols: score.map((v, c) => (v === top ? c : -1)).filter((c) => c >= 0), score }
+/**
+ * A bot's step, the same as the contract's: a random column in round 1; after that the column
+ * it planned, landing one to the left or right of it half the time.
+ */
+function botChoose(seat: number, round: number): number {
+  const plan = plans.get(seat)
+  if (round === 1 || plan === undefined) return Math.floor(Math.random() * PCOLS)
+  const left = Math.random() < 0.5 ? 1 : 0
+  const t = plan + (Math.random() < 0.5 ? 1 : 0)
+  return Math.max(t, left) - left
 }
 
-function botChoose(seat: number, row: number): { col: number; scanned: boolean } {
-  const S = minds.get(seat)!
-  let scanned = false
-  const st = usePath.getState()
-  // Scan when there's a lot of uncertainty, about half the time.
-  if (!st.scanUsed[seat] && S.size > 3 && Math.random() < 0.5) {
-    scanned = true
-    const { cols } = bestCols(S)
-    const c = cols[Math.floor(Math.random() * cols.length)]
-    if (isSafe(row, c)) for (const s of [...S]) if (Math.abs(c - s) > SAFE_HALF) S.delete(s)
-    else for (const s of [...S]) if (Math.abs(c - s) <= SAFE_HALF) S.delete(s)
-  }
-  if (S.size === 0) for (const s of CENTRES()) S.add(s) // shouldn't happen; stay robust
-  const { cols, score } = bestCols(S)
-  // Mostly sensible, sometimes a hunch.
-  const ok = score.map((v, c) => (v > 0 ? c : -1)).filter((c) => c >= 0)
-  const pool = Math.random() < 0.75 ? cols : ok
-  return { col: pool[Math.floor(Math.random() * pool.length)], scanned }
-}
-
+/** Held: try that column again on the next row. Missed: move 2 columns towards the path. */
 function botLearn(seat: number, row: number, col: number, safe: boolean) {
-  const S = minds.get(seat)!
-  if (safe) {
-    const here = [...S].filter((s) => Math.abs(col - s) <= SAFE_HALF)
-    const next = new Set<number>()
-    for (const s of here) for (let d = -DRIFT; d <= DRIFT; d++) next.add(Math.min(6, Math.max(1, s + d)))
-    minds.set(seat, next)
-  } else {
-    for (const s of [...S]) if (Math.abs(col - s) <= SAFE_HALF) S.delete(s)
-  }
-  void row
+  plans.set(seat, safe ? col : col < path[row] ? col + SAFE_W : col - SAFE_W)
 }
 
 const CHAIN = (): ChainStep[] => [
@@ -267,6 +265,8 @@ const fresh = (runners: number[]) => ({
   revealedAt: 0,
   revealAt: Array(8).fill(0),
   myStep: null,
+  myHint: null,
+  lastMiss: null,
   advancing: null,
   shownPath: null,
   chain: [] as ChainStep[],
@@ -283,9 +283,8 @@ export const usePath = create<PathState>((set, get) => {
     clearTimers()
     path = makePath()
     priority = shuffle([0, 1, 2, 3, 4, 5, 6, 7])
-    minds.clear()
+    plans.clear()
     const runners = useShow.getState().runners
-    for (const s of runners) if (s !== ME) minds.set(s, CENTRES())
     set({ ...fresh(runners), loaded: get().loaded, game: get().game })
     if (import.meta.env.DEV) (window as unknown as { __path: number[] }).__path = path
   }
@@ -316,25 +315,18 @@ export const usePath = create<PathState>((set, get) => {
     bots.forEach((seat, k) =>
       later(2.2 + k * 1.3 + Math.random() * 1.2, () => {
         if (get().phase !== 'choosing') return
-        const { col, scanned } = botChoose(seat, get().row[seat])
-        botPicks.set(seat, col)
+        botPicks.set(seat, botChoose(seat, round))
         const locked = [...get().locked]
         locked[seat] = true
-        const scanUsed = [...get().scanUsed]
-        if (scanned) scanUsed[seat] = true
-        set({ locked, scanUsed, scanFlash: scanned ? { seat, at: now() } : get().scanFlash })
+        set({ locked })
         maybeResolve()
       }),
     )
-    // Out of time: a random untried pillar is sent for you (the contract does the same).
+    // Out of time: a random pillar that could still be safe is sent for you.
     later(CHOOSE_S, () => {
       if (get().phase !== 'choosing') return
       if (playing() && !get().locked[ME]) {
-        if (get().myPick === null) {
-          const r = get().row[ME]
-          const open = Array.from({ length: PCOLS }, (_, c) => c).filter((c) => !isKnownBad(r, c))
-          set({ myPick: open[Math.floor(Math.random() * open.length)] })
-        }
+        if (get().myPick === null) set({ myPick: randomOpen() })
         get().lockIn()
       }
     })
@@ -343,7 +335,15 @@ export const usePath = create<PathState>((set, get) => {
   const botPicks = new Map<number, number>()
   const isKnownBad = (row: number, col: number) => {
     const k = get().known.get(key(row, col))
-    return k === 'crumbled' || k === 'scanUnsafe'
+    return isMiss(k) || k === 'scanUnsafe'
+  }
+  /** A random pillar in your next row that what you know hasn't ruled out. */
+  const randomOpen = () => {
+    const odds = myOdds(get())
+    const all = Array.from({ length: PCOLS }, (_, c) => c)
+    const live = all.filter((c) => odds[c] > 0)
+    const open = live.length ? live : all.filter((c) => !isKnownBad(get().row[ME], c))
+    return open[Math.floor(Math.random() * open.length)]
   }
 
   function maybeResolve() {
@@ -373,7 +373,9 @@ export const usePath = create<PathState>((set, get) => {
     const order = shuffle(active().filter((s) => s !== ME))
     if (playing()) order.push(ME)
     step(4, 'active')
-    go('reveal', 0, { advanced, revealOrder: order, revealed: 0, revealedAt: now(), myStep: playing() ? st.myPick : null })
+    // Your hint (simulated; on-chain it is an encrypted comparison only you can decrypt).
+    const myHint = playing() ? { round: st.round, right: st.myPick! < path[st.row[ME]] } : null
+    go('reveal', 0, { advanced, revealOrder: order, revealed: 0, revealedAt: now(), myStep: playing() ? st.myPick : null, myHint })
     let t = 1.4
     order.forEach((seat, i) => {
       if (seat === ME && i > 0) t += YOU_EXTRA
@@ -389,6 +391,7 @@ export const usePath = create<PathState>((set, get) => {
     const known = new Map(st.known)
     const trail = [...st.trail]
     const acrossIn = [...st.acrossIn]
+    let lastMiss = st.lastMiss
     if (st.advanced[seat]) {
       if (seat === ME) {
         trail[row[seat]] = st.myStep!
@@ -397,11 +400,14 @@ export const usePath = create<PathState>((set, get) => {
       row[seat] += 1
       if (row[seat] === PROWS) acrossIn[seat] = st.round
     } else if (seat === ME) {
-      known.set(key(row[seat], st.myStep!), 'crumbled')
+      // The pillar is gone, and the hint (if it has decrypted) says which side the path is on.
+      const hint = st.myHint?.round === st.round ? st.myHint : null
+      known.set(key(row[seat], st.myStep!), hint ? (hint.right ? 'right' : 'left') : 'crumbled')
+      lastMiss = { round: st.round, row: row[seat], col: st.myStep! }
     }
     const revealAt = [...st.revealAt]
     revealAt[seat] = now()
-    set({ row, known, trail, acrossIn, revealAt, revealed: st.revealed + 1, revealedAt: now() })
+    set({ row, known, trail, acrossIn, revealAt, lastMiss, revealed: st.revealed + 1, revealedAt: now() })
   }
 
   function settle() {
@@ -515,7 +521,9 @@ export const usePath = create<PathState>((set, get) => {
       const runners = get().runners
       const row = Array.from({ length: 8 }, (_, s) => (runners.includes(s) ? o.rows[s] : -1))
       const acrossIn = [...get().acrossIn]
-      go('choosing', onlineClock(o.deadline), {
+      // Only bots left to step: the chain has already resolved this round, so there is no clock to show.
+      const humanStepping = runners.some((s) => !get().isBot[s] && o.stepping[s])
+      go('choosing', humanStepping ? onlineClock(o.deadline) : BOTS_ONLY_S + 0.5, {
         round: o.round,
         row,
         trail: row[ME] > 0 ? padTrail(get().trail, row[ME]) : get().trail,
@@ -553,11 +561,7 @@ export const usePath = create<PathState>((set, get) => {
         if (st.phase !== 'choosing' || st.round !== o.round || !playing() || st.locked[ME] || st.sending) return
         if (!canStillSend(o.deadline)) return
         if (st.scanning) return void later(0.5, timeUp)
-        if (st.myPick === null) {
-          const r = st.row[ME]
-          const open = Array.from({ length: PCOLS }, (_, c) => c).filter((c) => !isKnownBad(r, c))
-          set({ myPick: open[Math.floor(Math.random() * open.length)] })
-        }
+        if (st.myPick === null) set({ myPick: randomOpen() })
         get().lockIn()
       }
       if (o.deadline > 0) later(get().phaseLength, timeUp)
@@ -631,6 +635,17 @@ export const usePath = create<PathState>((set, get) => {
       })
     },
     netPath: (p) => set({ shownPath: p }),
+    netHint: (round, right) => {
+      const st = get()
+      set({ myHint: { round, right } })
+      // Decrypted after your miss was already shown: put it on that pillar now.
+      const m = st.lastMiss
+      if (m && m.round === round && st.known.get(key(m.row, m.col)) === 'crumbled') {
+        const known = new Map(st.known)
+        known.set(key(m.row, m.col), right ? 'right' : 'left')
+        set({ known })
+      }
+    },
     replay: () => {
       startGame()
       set({ game: get().game + 1 })
@@ -643,38 +658,42 @@ export const usePath = create<PathState>((set, get) => {
 if (import.meta.env.DEV) (window as unknown as { __pathStore: typeof usePath }).__pathStore = usePath
 
 // ---- your odds: what you can deduce, made visible ----------------------------------------
-const CENTRE_MIN = 1
-const CENTRE_MAX = 6
-/** Drift from one row's centre to the next, as the path generator does it (clamped). */
+/** Drift from one row's band start to the next, as the path generator does it (clamped). */
 function drift(prob: number[]) {
-  const next = Array(PCOLS).fill(0)
-  for (let c = CENTRE_MIN; c <= CENTRE_MAX; c++) {
-    if (!prob[c]) continue
-    for (let d = -DRIFT; d <= DRIFT; d++) next[Math.min(CENTRE_MAX, Math.max(CENTRE_MIN, c + d))] += prob[c] / (2 * DRIFT + 1)
+  const next = Array(STARTS).fill(0)
+  for (let s = 0; s < STARTS; s++) {
+    if (!prob[s]) continue
+    for (let d = -DRIFT; d <= DRIFT; d++) next[Math.min(STARTS - 1, Math.max(0, s + d))] += prob[s] / (2 * DRIFT + 1)
   }
   return next
 }
 
+/** Does a band starting at `s` agree with what you know about the pillar at `col`? */
+function agrees(s: number, col: number, k: Known) {
+  if (k === 'trail' || k === 'scanSafe') return onBand(s, col)
+  if (k === 'left') return s + SAFE_W - 1 < col
+  if (k === 'right') return s > col
+  return !onBand(s, col)
+}
+
 /**
  * For each pillar in your next row: the chance it's safe, given only what *you* know
- * (your own steps, misses and scan). A forward filter over the path's hidden centres.
+ * (your own steps, misses, hints and scan). A forward filter over the band's hidden start.
  */
 export function myOdds(st: Pick<PathState, 'row' | 'known'>): number[] {
   const target = st.row[ME]
   if (target < 0 || target >= PROWS) return Array(PCOLS).fill(0)
-  let prob: number[] = Array.from({ length: PCOLS }, (_, c) => (c >= CENTRE_MIN && c <= CENTRE_MAX ? 1 : 0))
+  let prob: number[] = Array(STARTS).fill(1)
   for (let r = 0; r <= target; r++) {
     if (r > 0) prob = drift(prob)
     for (let col = 0; col < PCOLS; col++) {
       const k = st.known.get(key(r, col))
       if (!k) continue
-      const safe = k === 'trail' || k === 'scanSafe'
-      for (let c = 0; c < PCOLS; c++) if ((Math.abs(c - col) <= SAFE_HALF) !== safe) prob[c] = 0
+      for (let s = 0; s < STARTS; s++) if (!agrees(s, col, k)) prob[s] = 0
     }
-    const total = prob.reduce((a, b) => a + b, 0) || 1
-    prob = prob.map((v) => v / total)
+    const total = prob.reduce((a, b) => a + b, 0)
+    // Contradictory memory (e.g. a trail padded after a reconnect on another device): start this row afresh.
+    prob = total > 0 ? prob.map((v) => v / total) : Array(STARTS).fill(1 / STARTS)
   }
-  return Array.from({ length: PCOLS }, (_, col) =>
-    prob.reduce((a, v, c) => a + (Math.abs(c - col) <= SAFE_HALF ? v : 0), 0),
-  )
+  return Array.from({ length: PCOLS }, (_, col) => prob.reduce((a, v, s) => a + (onBand(s, col) ? v : 0), 0))
 }

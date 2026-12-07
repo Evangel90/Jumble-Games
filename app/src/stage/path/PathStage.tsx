@@ -16,7 +16,7 @@ import { PathField } from './Field'
 import { PathHud } from './PathHud'
 import { PathShow } from './PathShow'
 import { Runners, runnerPositions } from './Runners'
-import { CHASM_HALF_W, FINISH_Z, PROWS, ROUND_CAP, START_Z, rowZ, usePath, type PathPhase } from './path'
+import { CHASM_HALF_W, FINISH_Z, PROWS, ROUND_CAP, START_Z, rowZ, usePath, watching, type PathPhase } from './path'
 import { useShow } from '../show'
 import { OnAir } from '../OnAir'
 import '../stage.css'
@@ -60,10 +60,17 @@ function PathCamera() {
     const me = runnerPositions[ME]
     const playing = st.row[ME] >= 0 && st.row[ME] < PROWS
     const midZ = (START_Z + FINISH_Z) / 2
-    const wide = (key = 'wide') => {
+    // Watching: the four runways are centre stage, so the wide sits lower and closer, on all four.
+    const audience = watching(st.runners)
+    const wide = (key = 'wide', push = 0) => {
       shot.key = key
-      shot.pos.set(0, 10.5, START_Z + 11)
-      shot.at.set(0, -1, midZ)
+      if (audience) {
+        shot.pos.set(0, 7.4 - 1.2 * push, START_Z + 11.5 - 2.4 * push)
+        shot.at.set(0, -0.4, midZ + 1.2)
+      } else {
+        shot.pos.set(0, 10.5 - 2 * push, START_Z + 11 - 2 * push)
+        shot.at.set(0, -1, midZ)
+      }
     }
     switch (st.phase) {
       case 'loading':
@@ -107,10 +114,7 @@ function PathCamera() {
           shot.at.set(me.x, me.y - 3.5 + 4.6 * e, me.z - 1.2)
           shot.smooth = 1.2
         } else {
-          const e = dolly(st.phase === 'checking' ? fx.t + 3.2 : fx.t, 10)
-          shot.key = 'wide'
-          shot.pos.set(0, 10.5 - 2 * e, START_Z + 11 - 2 * e)
-          shot.at.set(0, -1, midZ)
+          wide('wide', dolly(st.phase === 'checking' ? fx.t + 3.2 : fx.t, 10))
           shot.smooth = 1.2
         }
         break
@@ -133,7 +137,7 @@ function PathCamera() {
         break
       }
       case 'results':
-        if (st.shownPath) {
+        if (st.shownPath && !audience) {
           // High angle from behind the start, under the gantry, with the whole path in the
           // upper two thirds of the frame (clear of the results bar).
           shot.key = 'overhead'
@@ -189,7 +193,7 @@ function drawPath(ctx: CanvasRenderingContext2D, time: number) {
     case 'loading':
     case 'intro':
       title(ctx, 'HIDDEN PATH', H * 0.4, 180, grad)
-      subtitle(ctx, 'GAME 2  ·  8 COLUMNS  ·  5 ROWS  ·  ONE ENCRYPTED PATH', H * 0.74, '#e8ecf4', 46)
+      subtitle(ctx, 'GAME 2  ·  5 ROWS  ·  2 SAFE PILLARS A ROW  ·  ONE ENCRYPTED PATH', H * 0.74, '#e8ecf4', 46)
       break
     case 'choosing': {
       if (flashScan) {
@@ -219,7 +223,7 @@ function drawPath(ctx: CanvasRenderingContext2D, time: number) {
     }
     case 'results':
       if (st.advancing) {
-        title(ctx, st.shownPath ? 'THE PATH, DECRYPTED' : '2 GO THROUGH', H * 0.2, 120, grad)
+        title(ctx, st.shownPath && !watching(st.runners) ? 'THE PATH, DECRYPTED' : '2 GO THROUGH', H * 0.2, 120, grad)
         subtitle(ctx, st.advancing.includes(ME) ? 'YOU ARE THROUGH TO THE FINAL  ·  COVER DUEL' : 'THROUGH TO THE FINAL  ·  COVER DUEL', H * 0.38, '#8EE04A', 40)
         board(ctx, H * 0.53, (s) => (st.advancing!.includes(s) ? 'THROUGH' : 'OUT'))
       } else {

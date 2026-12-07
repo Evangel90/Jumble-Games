@@ -4,7 +4,7 @@ import { CaptionBar, ChainList, SoundToggle, TAP, Timer, useTicker } from '../Hu
 import { SeatGlyph } from '../SeatGlyph'
 import { useShow } from '../show'
 import { CAST, ME } from '../trapdoor/round'
-import { PROWS, ROUND_CAP, myOdds, scanMinLeft, usePath } from './path'
+import { PROWS, ROUND_CAP, key, myOdds, scanMinLeft, usePath } from './path'
 
 function Roster() {
   const st = usePath()
@@ -86,6 +86,9 @@ export function PathHud() {
   const left = Math.max(0, Math.ceil(st.phaseLength - (performance.now() / 1000 - st.phaseAt)))
   const odds = myOdds(st)
   const focus = st.hover ?? st.myPick
+  // Your latest hint, if it is about the row you're still on.
+  const miss = st.lastMiss && st.lastMiss.row === myRow ? st.known.get(key(myRow, st.lastMiss.col)) : undefined
+  const hint = miss === 'left' || miss === 'right' ? { side: miss, col: st.lastMiss!.col } : null
   const canScan = !st.scanUsed[ME] && st.myPick !== null && !st.scanning && left >= scanMinLeft(st.online)
 
   return (
@@ -160,17 +163,22 @@ export function PathHud() {
                       <b>
                         Column {focus + 1}: about {Math.round(odds[focus] * 100)}% safe
                       </b>{' '}
-                      from what you know. Each row hides 3 safe pillars side by side.
+                      from what you know. Each row hides 2 safe pillars side by side.
                     </>
                   ) : st.round === 1 ? (
                     <>
-                      <b>Pick a pillar in the next row.</b> Each row hides 3 safe pillars side by side; row to row the
-                      band shifts at most 2 columns. Brighter pillars are likelier, from what you know.
+                      <b>Pick a pillar in the next row.</b> Each row hides 2 safe pillars side by side; row to row the
+                      pair shifts at most 2 columns. Miss, and only you learn which side the path is on.
+                    </>
+                  ) : hint ? (
+                    <>
+                      <b>Your hint: the path is to the {hint.side} of column {hint.col + 1}.</b> Only you can see
+                      this. Brighter pillars are likelier.
                     </>
                   ) : (
                     <>
-                      <b>Row {myRow + 1} of {PROWS}.</b> Every miss rules out part of the row. Brighter pillars are
-                      likelier. Nobody else sees your column.
+                      <b>Row {myRow + 1} of {PROWS}.</b> Every miss tells you which side the path is on. Brighter
+                      pillars are likelier. Nobody else sees your column.
                     </>
                   )}
                   <Timer left={left} />
@@ -236,7 +244,9 @@ export function PathHud() {
                     ? "You're across"
                     : st.advanced[ME]
                       ? `You're on row ${myRow}`
-                      : 'You stay on your row'}
+                      : hint
+                        ? `You stay on your row · the path is to your ${hint.side}`
+                        : 'You stay on your row'}
               </div>
             ))}
         </div>

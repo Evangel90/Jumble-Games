@@ -1333,8 +1333,8 @@
   "group": "p2introCo",
   "who": "co",
   "hype": false,
-  "key": "p2.intro.co.1",
-  "text": "Each row has three safe pillars side by side, and that band only shifts two columns from row to row. The path itself is encrypted on-chain."
+  "key": "p2.intro.co.3",
+  "text": "Each row has just two safe pillars, side by side, and that pair only shifts two columns from row to row. The path itself is encrypted on-chain."
  },
  {
   "group": "p2introCo",
@@ -1382,8 +1382,8 @@
   "group": "p2roundCo",
   "who": "co",
   "hype": false,
-  "key": "p2.round.co.1",
-  "text": "Remember, a miss tells you where the band isn't. That's information."
+  "key": "p2.round.co.4",
+  "text": "Remember, a miss comes with a hint. Left or right. And only the player who fell gets to see it."
  },
  {
   "group": "p2roundCo",
@@ -1995,6 +1995,20 @@
   "text": "It crumbles! Hang on, the cable's got you!"
  },
  {
+  "group": "p2hintLeft",
+  "who": "co",
+  "hype": false,
+  "key": "p2.hint.left",
+  "text": "Your hint is in, and only you can read it. The path is to your left."
+ },
+ {
+  "group": "p2hintRight",
+  "who": "co",
+  "hype": false,
+  "key": "p2.hint.right",
+  "text": "Your hint is in, and only you can read it. The path is to your right."
+ },
+ {
   "group": "p2youAcross",
   "who": "lead",
   "hype": true,
@@ -2014,6 +2028,13 @@
   "hype": false,
   "key": "p2.results.co.2",
   "text": "Every miss is a clue, but only for the player who made it."
+ },
+ {
+  "group": "p2results",
+  "who": "co",
+  "hype": false,
+  "key": "p2.results.co.3",
+  "text": "Each fall came with a private hint. The contract worked it out on encrypted numbers, and only that player can open it."
  },
  {
   "group": "p2over",

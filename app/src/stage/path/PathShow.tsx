@@ -3,7 +3,7 @@ import { flush, hush, preloadVoice, say } from '../../audio/commentary'
 import { score } from '../../audio/score'
 import type { Phase } from '../trapdoor/round'
 import { CAST, ME } from '../trapdoor/round'
-import { MISS_HANG, PROWS, usePath, type PathPhase } from './path'
+import { MISS_HANG, PROWS, key, usePath, type PathPhase } from './path'
 
 /** Game 2's phases on the score's Game 1 cues. */
 const MUSIC: Record<PathPhase, Phase> = {
@@ -125,6 +125,14 @@ export function PathShow() {
           score.tick('seal')
           say(s.lastScan.safe ? 'p2scanSafe' : 'p2scanBad', {}, { maxWait: 2 })
         }
+      }
+
+      // Your hint has landed on the pillar that crumbled under you: Nia reads it out (for you alone).
+      if (s.known !== prev.known && s.lastMiss) {
+        const k = key(s.lastMiss.row, s.lastMiss.col)
+        const side = s.known.get(k)
+        if ((side === 'left' || side === 'right') && prev.known.get(k) !== side)
+          later(prev.known.get(k) === 'crumbled' ? 0.2 : 2.4, () => say(side === 'left' ? 'p2hintLeft' : 'p2hintRight', {}, { maxWait: 5 }))
       }
 
       if (s.phase === 'reveal' && s.revealed !== prev.revealed && s.revealed > 0) {
