@@ -21,7 +21,27 @@ const LAND = 0.28
 const FALL = 0.7
 const BOUNCE = 1.3
 const WINCH = 1.6
+/** Fallback clip-on height if a character has no shoulder bones. */
 const HARNESS_Y = 1.3
+/** Harness: the two risers run from the shoulders up to a ring this far above them, on the line to the trolley. */
+const RISER = 0.62
+/** The shoulder clips sit a little above and behind the shoulder joints (on the straps, not inside the arm). */
+const CLIP_UP = 0.07
+const CLIP_BACK = 0.06
+const webbing = new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.8, metalness: 0.1 })
+const chrome = new THREE.MeshStandardMaterial({ color: '#d5dae3', roughness: 0.22, metalness: 0.95 })
+const unitRod = new THREE.CylinderGeometry(1, 1, 1, 6)
+const _dir = new THREE.Vector3()
+const _up = new THREE.Vector3(0, 1, 0)
+/** Stretch a unit rod between two points. */
+function span(m: THREE.Mesh | null, a: THREE.Vector3, b: THREE.Vector3, radius: number) {
+  if (!m) return
+  _dir.subVectors(b, a)
+  const len = _dir.length()
+  m.position.copy(a).addScaledVector(_dir, 0.5)
+  m.scale.set(radius, Math.max(len, 1e-4), radius)
+  if (len > 1e-4) m.quaternion.setFromUnitVectors(_up, _dir.divideScalar(len))
+}
 
 function glyphTexture(seat: number) {
   const c = CAST[seat]
@@ -51,6 +71,13 @@ function Runner({ seat }: { seat: number }) {
   const bones = useMemo(() => findBones(char.scene), [char.scene])
   const root = useRef<THREE.Group>(null)
   const cable = useRef<THREE.Mesh>(null)
+  const harness = useRef<THREE.Group>(null)
+  const riserL = useRef<THREE.Mesh>(null)
+  const riserR = useRef<THREE.Mesh>(null)
+  const yoke = useRef<THREE.Mesh>(null)
+  const ring = useRef<THREE.Mesh>(null)
+  const clipL = useRef<THREE.Mesh>(null)
+  const clipR = useRef<THREE.Mesh>(null)
   const trolley = useRef<THREE.Group>(null)
   const bridge = useRef<THREE.Mesh>(null)
   const glyph = useRef<THREE.Sprite>(null)
@@ -69,7 +96,19 @@ function Runner({ seat }: { seat: number }) {
     trolley: new THREE.Vector3(0, GANTRY_Y, START_STAND_Z),
     placed: false,
   })
-  const tmp = useMemo(() => ({ target: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) }), [])
+  const tmp = useMemo(
+    () => ({
+      target: new THREE.Vector3(),
+      a: new THREE.Vector3(),
+      b: new THREE.Vector3(),
+      l: new THREE.Vector3(),
+      r: new THREE.Vector3(),
+      mid: new THREE.Vector3(),
+      top: new THREE.Vector3(),
+      back: new THREE.Vector3(),
+    }),
+    [],
+  )
 
   useFrame(({ clock }, dtRaw) => {
     const dt = Math.min(dtRaw, 0.1)
@@ -272,17 +311,39 @@ function Runner({ seat }: { seat: number }) {
     const tx = rx === null ? s.trolley.x : rx
     if (trolley.current) trolley.current.position.set(tx, GANTRY_Y - 0.2, s.trolley.z)
     if (bridge.current) bridge.current.position.set(0, GANTRY_Y + 0.05, s.trolley.z)
-    if (cable.current) {
-      const a = tmp.a.set(tx, GANTRY_Y - 0.35, s.trolley.z)
-      const b = tmp.b.set(s.pos.x, s.pos.y + bob + HARNESS_Y + ((pose.armsUp ?? 0) > 0.8 ? 0.6 : 0), s.pos.z)
-      const len = a.distanceTo(b)
-      cable.current.position.copy(a).add(b).multiplyScalar(0.5)
-      cable.current.scale.set(1, len, 1)
-      cable.current.quaternion.setFromUnitVectors(tmp.up, a.sub(b).normalize())
+    // The line is clipped to a harness, not to a point in the air: two risers run from clips on the
+    // shoulders (read from the skeleton after this frame's pose, so they follow every crouch, jump and
+    // fall) up to a ring, and the cable runs from the ring to the trolley. The ring sits on the straight
+    // line from the shoulders to the trolley, so the whole rig stays in one line of pull.
+    const top = tmp.top.set(tx, GANTRY_Y - 0.35, s.trolley.z)
+    const back = tmp.back.set(-Math.sin(s.yaw), 0, -Math.cos(s.yaw))
+    if (bones.LeftArm && bones.RightArm) {
+      bones.LeftArm.getWorldPosition(tmp.l).addScaledVector(back, CLIP_BACK)
+      bones.RightArm.getWorldPosition(tmp.r).addScaledVector(back, CLIP_BACK)
+      tmp.l.y += CLIP_UP
+      tmp.r.y += CLIP_UP
+    } else {
+      tmp.l.set(s.pos.x - 0.17, s.pos.y + bob + HARNESS_Y, s.pos.z)
+      tmp.r.set(s.pos.x + 0.17, s.pos.y + bob + HARNESS_Y, s.pos.z)
     }
+    const mid = tmp.mid.addVectors(tmp.l, tmp.r).multiplyScalar(0.5)
+    // Behind the head, so the risers clear the ears whichever way the runner looks.
+    mid.addScaledVector(back, 0.1)
+    const hook = tmp.b.copy(top).sub(mid).normalize().multiplyScalar(RISER).add(mid)
+    span(riserL.current, tmp.l, hook, 0.011)
+    span(riserR.current, tmp.r, hook, 0.011)
+    span(yoke.current, tmp.l, tmp.r, 0.014)
+    span(cable.current, hook, top, 0.016)
+    if (ring.current) {
+      ring.current.position.copy(hook)
+      ring.current.rotation.set(0, s.yaw, 0)
+    }
+    clipL.current?.position.copy(tmp.l)
+    clipR.current?.position.copy(tmp.r)
     // Once the path is revealed the crossing is over: lines unclipped, so the overhead shot is clean.
     const unclipped = st.phase === 'results' && !!st.shownPath
     if (cable.current) cable.current.visible = !unclipped
+    if (harness.current) harness.current.visible = !unclipped
     if (trolley.current) trolley.current.visible = !unclipped
     if (bridge.current) bridge.current.visible = !unclipped
     if (glyph.current) glyph.current.visible = !unclipped
@@ -294,7 +355,7 @@ function Runner({ seat }: { seat: number }) {
     <>
       <group ref={root}>
         <primitive object={char.scene} />
-        <sprite ref={glyph} position={[0, 2.2, 0]} scale={[0.26, 0.26, 0.26]}>
+        <sprite ref={glyph} position={[0, 2.38, 0]} scale={[0.26, 0.26, 0.26]}>
           <spriteMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
         </sprite>
         {mine && (
@@ -307,10 +368,25 @@ function Runner({ seat }: { seat: number }) {
           </group>
         )}
       </group>
-      <mesh ref={cable}>
-        <cylinderGeometry args={[0.014, 0.014, 1, 5]} />
+      <mesh ref={cable} geometry={unitRod}>
         <meshStandardMaterial color="#c9ced8" metalness={0.9} roughness={0.25} emissive={CAST[seat].color} emissiveIntensity={0.25} />
       </mesh>
+      {/* Harness (world space, driven from the shoulder bones every frame). */}
+      <group ref={harness}>
+        <mesh ref={riserL} geometry={unitRod} material={webbing} />
+        <mesh ref={riserR} geometry={unitRod} material={webbing} />
+        {/* Strap across the back of the shoulders, between the two clips. */}
+        <mesh ref={yoke} geometry={unitRod} material={webbing} />
+        <mesh ref={ring} material={chrome}>
+          <torusGeometry args={[0.05, 0.012, 8, 20]} />
+        </mesh>
+        {[clipL, clipR].map((ref, i) => (
+          <mesh key={i} ref={ref}>
+            <sphereGeometry args={[0.032, 10, 10]} />
+            <meshStandardMaterial color="#20232b" metalness={0.7} roughness={0.35} emissive={CAST[seat].color} emissiveIntensity={0.9} />
+          </mesh>
+        ))}
+      </group>
       <group ref={trolley}>
         <mesh>
           <boxGeometry args={[0.5, 0.32, 0.7]} />
