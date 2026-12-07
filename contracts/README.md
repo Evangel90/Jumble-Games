@@ -25,7 +25,7 @@ export PATH=/opt/homebrew/opt/node@22/bin:$PATH   # or: nvm use 22
 cd contracts
 npm install
 npx hardhat compile
-npx hardhat test       # mock mode: 40 tests, prints a gas and HCU table per game
+npx hardhat test       # mock mode: 42 tests, prints a gas and HCU table per game
 ```
 
 Mock-mode gas comes from the plugin's mock host contracts; real Sepolia gas was 2.2 to 4.1 times higher for game

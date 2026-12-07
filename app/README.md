@@ -30,6 +30,7 @@ from `npm run export:abi` in `contracts/`. Don't edit them by hand.
 | `/?room=N` | Join or rejoin online room N |
 | `/?practice` | Straight into offline Game 1 |
 | `/?game=2`, `/?game=3` | Offline Game 2, offline final |
+| `/?game=2&watch` | Offline Game 2 seen from the audience, as when you fall in Game 1 |
 | `/?view=cast` | Cast and animation check |
 
 ## Layout

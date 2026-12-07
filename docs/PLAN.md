@@ -79,7 +79,7 @@ Picks are public (D34), so Game 1 is the exception to the seat model above: a hu
 ### Game 2 and Game 3
 
 - **Game 2 path generation** runs in its own transaction at stage start: 5 rows × (random drift, clamp, min/max) ≈ 30 ops.
-- **A Game 2 round** costs about 6 ops per seat for 4 seats. That covers the move, the `ge`/`le`/`and` safety check, and bot memory with a select.
+- **A Game 2 round** costs 6 ops per human (the pillar check, the private left-or-right hint, packing the result) and up to 15 per bot (its column, the check, and its plan for the next step). Two safe pillars a row, 10 rounds (D52).
 - **Game 3 (Cover Duel) rounds** cost 4 to 8 ops: one `rem` per choice to reduce it to a standing cover, plus random draws for a bot or a missing human, and a coin in round 12.
 - **The end-of-tournament reveal** is fetched by the browser only, split into 2048-bit chunks. It needs no transaction. Optionally one transaction can store it on-chain.
 
@@ -157,11 +157,10 @@ All four original questions are answered.
 
 ## 8. Status (2026-12-06)
 
-Done: all three games with mock tests, the 2026-12-04 Sepolia deploy, online rooms, practice modes, prize-giving and end credits, the READMEs with the gas and HCU table.
+Done: all three games with mock tests, the Sepolia deploy (latest 2026-12-06, D52), online rooms, practice modes, prize-giving and end credits, the READMEs with the gas and HCU table.
 
 Still open:
 
-- Game 2 bot start columns (known issue in D50); needs a contract change and a redeploy.
 - Jumble Chips prize token (D19) and gas sponsorship (D18): agreed, not built.
 - Low-graphics mode and a performance check; intro fly-through; finale replay.
 - Hosting on Vercel (D17), final deploy and playtest, video, X post, repo made public, submission (Dec 13).

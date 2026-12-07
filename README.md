@@ -17,7 +17,7 @@ Built for the Zama Developer Program, Mainnet Season 5, Confidential Gaming boun
 | | Game | Players | What is encrypted | What becomes public, and when |
 |---|---|---|---|---|
 | 1 | **Trapdoor Floor** | 8 → 4 | The floor: 32 tiles as one `euint32` bitmask, with fresh hidden trapdoors added every round. The second-chance wheel's random word. | After each round: only the floor bits under tiles somebody stood on, and the wheel word. The rest of the floor is never revealed. |
-| 2 | **Hidden Path** | 4 → 2 | The path (5 `euint8` rows), every player's column each round, the bots' memory, each player's scan result. | After each round: one "advanced: yes/no" bit per runner and a tie-break word. Columns are never decrypted publicly. The path is published when the game ends. |
+| 2 | **Hidden Path** | 4 → 2 | The path (5 `euint8` rows, 2 safe pillars a row), every player's column each round, each player's hint after a step (is the path to my right?), the bots' plans, each player's scan result. | After each round: one "advanced: yes/no" bit per runner and a tie-break word. Columns and hints are never decrypted publicly. The path is published when the game ends. |
 | 3 | **Cover Duel** | 2 → 1 | Both finalists' moves (the cover they hide behind, the cover they shoot at), a bot's moves, the tie-break coin. | Once both moves are sealed: all four choices together. Nobody, the contract included, can read a move earlier. |
 
 The rules in plain words are in the game itself (title screen → *How to play*). Every design decision
@@ -61,7 +61,7 @@ npm run dev            # http://localhost:5173
 # the contracts
 cd contracts
 npm install
-npx hardhat test       # mock mode: 40 tests, prints gas and HCU per function
+npx hardhat test       # mock mode: 42 tests, prints gas and HCU per function
 ```
 
 The app talks to the contracts recorded in `app/src/chain/deployments.json`. It uses a public
@@ -69,20 +69,20 @@ Sepolia node by default; set `VITE_SEPOLIA_RPC` in `app/.env.local` to an Alchem
 for anything beyond a quick look, because the public node rate-limits.
 
 Useful URLs: `/?practice` (offline Game 1), `/?game=2` and `/?game=3` (offline Games 2 and 3),
-`/?room=N` (join online room N).
+`/?game=2&watch` (offline Game 2 from the audience), `/?room=N` (join online room N).
 
 Deploying your own copy is described in [`contracts/README.md`](contracts/README.md).
 
 ## Contracts on Sepolia
 
-Deployed 2026-12-04. The full record is [`contracts/deployments/sepolia.json`](contracts/deployments/sepolia.json).
+Deployed 2026-12-06. The full record is [`contracts/deployments/sepolia.json`](contracts/deployments/sepolia.json).
 
 | Contract | Role | Address |
 |---|---|---|
-| `Tournament` | Rooms, seats, bots, stages, deadlines. Holds no encrypted state. | [`0x8F0E91412aB6d954f2BAD6a217d7de8611d3fC08`](https://sepolia.etherscan.io/address/0x8F0E91412aB6d954f2BAD6a217d7de8611d3fC08) |
-| `TrapdoorFloor` | Game 1 | [`0xE91DEF181Bb90188ce703Bf1D166907792538123`](https://sepolia.etherscan.io/address/0xE91DEF181Bb90188ce703Bf1D166907792538123) |
-| `HiddenPath` | Game 2 | [`0x16ade2A5463524334a72e63E0fCBb44eeeed6141`](https://sepolia.etherscan.io/address/0x16ade2A5463524334a72e63E0fCBb44eeeed6141) |
-| `CoverDuel` | Game 3 | [`0x0ff1a4bfbf00a182B196627D15546d7f27243A2f`](https://sepolia.etherscan.io/address/0x0ff1a4bfbf00a182B196627D15546d7f27243A2f) |
+| `Tournament` | Rooms, seats, bots, stages, deadlines. Holds no encrypted state. | [`0xa56e45837F16E9046ECf1e6BA7450E2737558C8e`](https://sepolia.etherscan.io/address/0xa56e45837F16E9046ECf1e6BA7450E2737558C8e) |
+| `TrapdoorFloor` | Game 1 | [`0x11e38034BbB2C446F480Ad61c7ccc127d09D70ED`](https://sepolia.etherscan.io/address/0x11e38034BbB2C446F480Ad61c7ccc127d09D70ED) |
+| `HiddenPath` | Game 2 | [`0x25BA9d534E65b253F2c775F55E93B604Fe4225D8`](https://sepolia.etherscan.io/address/0x25BA9d534E65b253F2c775F55E93B604Fe4225D8) |
+| `CoverDuel` | Game 3 | [`0x638CD171A4B392904ceDC179fD7E5346682D245e`](https://sepolia.etherscan.io/address/0x638CD171A4B392904ceDC179fD7E5346682D245e) |
 
 ## How it works
 
@@ -120,7 +120,7 @@ finalize(cleartexts, proof) ► FHE.checkSignatures, apply the result,
 | | Encrypted randomness | Encrypted inputs | Computed on ciphertexts | Private (user) decryption | Public decryption with proof |
 |---|---|---|---|---|---|
 | Trapdoor Floor | trapdoors, wheel | – (picks are public: a tile says nothing about the floor) | `floor AND occupiedTiles` | – | verdict, wheel |
-| Hidden Path | path, bot steps, tie-break, missed moves | column, scan target | band check per step, bot memory update | your scan result, your own column | advanced bits, tie-break; the path at the end |
+| Hidden Path | path, bot steps, tie-break, missed moves | column, scan target | pillar check per step, the left-or-right hint, each bot's next plan | your hint, your scan result, your own column | advanced bits, tie-break; the path at the end |
 | Cover Duel | bot moves, missed moves, coin | hide and shoot, sealed together | reduce each choice to a standing cover | your own sealed move | all four choices, coin |
 
 ## Fairness: what we claim and what we don't
@@ -135,6 +135,10 @@ finalize(cleartexts, proof) ► FHE.checkSignatures, apply the result,
   (or the deadline has passed), it can be changed only until the round resolves, it can't be
   withheld after that, and both are revealed in one batch.
   A bot's move is drawn from encrypted randomness in the resolve, so there is nothing to see early.
+- In the Hidden Path a miss comes with a hint that only the player who fell can decrypt: which side
+  the path is on. The contract computes it on ciphertexts when the round resolves, after the step
+  can no longer be changed, so it can't be used to try a pillar and take it back. Bots play on the
+  same two facts (held or not, left or right) and nothing else.
 - Every public result is a KMS-signed decryption that the contract verifies before applying it.
   Anyone may submit it, nobody can forge it, and it applies once.
 - A player who stops responding can't freeze a room or gain from stalling: after the deadline anyone
@@ -154,10 +158,6 @@ finalize(cleartexts, proof) ► FHE.checkSignatures, apply the result,
 - **Game 3 moves become public every round.** Zama's role there is commitment: simultaneous sealed
   moves with no commit-reveal round trip and no way to back out.
 
-**Known issue.** In Game 2 the bots start by guessing columns 2 to 4. When the first safe band is
-columns 5 to 7 (about one game in six) no bot leaves row 0, which makes that game easier for humans.
-The fix needs a contract redeploy and is not in the deployed version.
-
 ## Gas and HCU per function
 
 Measured in mock mode with `fhevm.computeTransactionHCU` by the test suite (`npx hardhat test` prints
@@ -173,15 +173,15 @@ wide, shallow lanes.
 | `finalize()` → opens round 2 | 6 | 317,152 | 168,000 | 120,000 |
 | `finalize()` → opens round 3+ | 4 | 306,640 | 112,000 | 88,000 |
 | `finalize()` → opens round 3+ and resolves a bots-only round | 6 | 428,191 | 168,000 | 120,000 |
-| `finalize()` → Game 1 ends, Game 2 starts (path + 2 bot memories) | 28 | 779,270 | 3,695,064 | 1,843,000 |
-| `finalize()` → Game 1 ends, Game 2 starts and resolves a bots-only round | 72 | 1,509,110 | 7,363,256 | 1,843,000 |
-| **Game 2** `createPracticeRoom(2)`, path + bot memory | 29 | 832,117 | 3,695,096 | 1,843,000 |
-| `step()`, last human → resolve (3 bots) | 37 | 815,006 | 2,946,128 | 912,032 |
-| `advance()`, random column + resolve (3 bots) | 38 | 713,525 | 2,969,128 | 912,032 |
-| `scan()` | 2 | 233,882 | 149,000 | 149,000 |
-| `finalize()` → opens the next round | 0 | 150,714 | 0 | 0 |
-| `finalize()` → opens and resolves a bots-only round (4 bots) | 42 | 784,785 | 3,668,128 | 944,032 |
-| `finalize()` → Game 2 ends, path published, Game 3 starts | 0 | 375,728 | 0 | 0 |
+| `finalize()` → Game 1 ends, Game 2 starts (path drawn) | 26 | 689,601 | 3,695,000 | 1,843,000 |
+| `finalize()` → Game 1 ends, Game 2 starts and resolves a bots-only round | 72 | 1,496,245 | 6,043,128 | 1,843,000 |
+| **Game 2** `createPracticeRoom(2)`, path drawn | 26 | 708,755 | 3,695,000 | 1,843,000 |
+| `step()`, last human → resolve with hint (3 bots) | 53 | 1,003,291 | 2,984,128 | 600,032 |
+| `advance()`, random column + resolve, round 1 (3 bots) | 42 | 922,707 | 2,038,128 | 300,032 |
+| `scan()` | 2 | 233,991 | 149,000 | 149,000 |
+| `finalize()` → opens the next round | 0 | 150,760 | 0 | 0 |
+| `finalize()` → opens and resolves a bots-only round (4 bots) | 62 | 1,035,841 | 3,640,128 | 632,032 |
+| `finalize()` → Game 2 ends, path published, Game 3 starts | 0 | 375,750 | 0 | 0 |
 | **Game 3** `createPracticeRoom(3)`, opens round 1 | 0 | 297,417 | 0 | 0 |
 | `move()`, last human → resolve (two humans) | 4 | 719,477 | 1,760,000 | 440,000 |
 | `move()`, human vs bot → resolve | 6 | 731,434 | 1,806,000 | 463,000 |
@@ -189,21 +189,23 @@ wide, shallow lanes.
 | `advance()`, random move for one human + resolve | 6 | 478,174 | 1,806,000 | 463,000 |
 | `finalize()` → opens and resolves a bot-vs-bot round | 8 | 470,340 | 1,852,000 | 463,000 |
 
-The heaviest transaction uses 37% of the HCU limit and 37% of the depth limit.
+The heaviest transaction uses 30% of the HCU limit, and the deepest uses 37% of the depth limit. In
+Game 2 a bot's first step is a single random draw, so round 1 costs less than later rounds.
 
 **On real Sepolia.** HCU follows the protocol's price table and should match. Gas is higher: on our
 first Sepolia deployment the same game transactions cost 2.2 to 4.1 times their mock gas, which comes
 from Sepolia's pricing of new storage slots and not from FHE. One reveal step (move mined, decryption
-ready, `finalize` mined) took about 20 seconds at the median; a Cover Duel round on the current
+ready, `finalize` mined) took about 20 seconds at the median; a Cover Duel round on the 2026-12-04
 deployment took 16.6 s to mine, 4.2 s to decrypt and 6.4 s to finalize. The raw numbers are in
 [`docs/ZAMA_API_NOTES.md`](docs/ZAMA_API_NOTES.md).
 
 ## Tests
 
-`npx hardhat test` in `contracts/` runs 40 mock-mode tests: full games to the right number of
+`npx hardhat test` in `contracts/` runs 42 mock-mode tests: full games to the right number of
 survivors, the second-chance wheel, shared tiles, deadlines and `advance()`, sealed moves, sudden
 death and the coin, a whole tournament played by bots only, access control on every ciphertext, and
-rejected duplicate, stale and forged `finalize` calls. `npm run smoke:sepolia` plays a round of each
+rejected duplicate, stale and forged `finalize` calls, the private hint, and bots that always close in on
+the path. `npm run smoke:sepolia` plays a round of each
 game against the live deployment.
 
 ## Repository

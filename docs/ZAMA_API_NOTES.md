@@ -2,7 +2,7 @@
 
 > **Status, 2026-12-06.** The API facts below still hold. The measurement sections are a dated log:
 > Game 3 was Marbles Duel when they were taken and is now Cover Duel (D41), and all four contracts were
-> redeployed on 2026-12-04. Current addresses are in `contracts/deployments/sepolia.json`; the current
+> redeployed on 2026-12-04 and twice on 2026-12-06 (D51, D52). Current addresses are in `contracts/deployments/sepolia.json`; the current
 > per-function gas and HCU table is in the root `README.md` and is printed by `npx hardhat test`.
 
 Checked against docs.zama.org, the zama-ai GitHub repos, npm, and live reads of the Sepolia contracts. These notes replace anything the original brief said about APIs. Re-check before upgrading any package.
