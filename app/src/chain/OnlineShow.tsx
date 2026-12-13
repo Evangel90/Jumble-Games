@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useShow, type GameNo } from '../stage/show'
 import { setMe } from '../stage/trapdoor/round'
 import { useNet } from './net'
@@ -28,9 +28,13 @@ export function attachShow() {
 
 export function ChainDriver() {
   const game = useShow((s) => s.game)
+  // The game before this one on screen: the show moved on from it here, so the new game plays from its start.
+  const prev = useRef<number | null>(null)
   useEffect(() => {
+    const fromStart = prev.current !== null && prev.current < game
+    prev.current = game
     const [start, stop] = game === 1 ? [startFloorDriver, stopFloorDriver] : game === 2 ? [startPathDriver, stopPathDriver] : [startDuelDriver, stopDuelDriver]
-    start().catch((e) => useNet.setState({ error: `Couldn't load the game from Sepolia: ${(e as Error).message}` }))
+    start(fromStart).catch((e) => useNet.setState({ error: `Couldn't load the game from Sepolia: ${(e as Error).message}` }))
     return stop
   }, [game])
   return null

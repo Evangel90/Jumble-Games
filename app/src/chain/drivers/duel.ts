@@ -4,7 +4,7 @@ import { duelHooks, useDuel, type Ending } from '../../stage/duel/duel'
 import { coverDuelAbi } from '../abi'
 import { ADDR, publicClient } from '../config'
 import type { RoomEvent } from '../logs'
-import { onEvents, useNet } from '../net'
+import { eventHistory, onEvents, useNet } from '../net'
 import { send } from '../tx'
 import { encryptU8Pair } from '../zama'
 import { ShowQueue, num, seatsOf, type QueueItem } from './queue'
@@ -56,6 +56,7 @@ function onGroups(groups: RoomEvent[][]) {
       const champ = ev.find((e) => e.name === 'Champion')
       push('revealed', {
         round: num(a.round),
+        key: `revealed:${num(a.round)}`,
         apply: () =>
           D().netRevealed({
             hide: bySeat(a.hide0, a.hide1),
@@ -72,20 +73,22 @@ function onGroups(groups: RoomEvent[][]) {
         push('open', {
           round: num(a.round),
           open: true,
+          key: `open:${num(a.round)}`,
           apply: () => D().netOpen({ round: num(a.round), deadline: num(a.deadline), broken: bySeat(a.broken0, a.broken1), sudden: Boolean(a.sudden) }),
         })
       } else if (e.name === 'Sealed') {
         const seat = num(a.seat)
-        push('locked', { round: num(a.round), apply: () => D().netLocked(seat) })
+        push('locked', { round: num(a.round), key: `locked:${num(a.round)}:${seat}`, apply: () => D().netLocked(seat) })
       } else if (e.name === 'RoundResolved') {
-        push('resolved', { round: num(a.round), apply: () => D().netResolved() })
+        push('resolved', { round: num(a.round), key: `resolved:${num(a.round)}`, apply: () => D().netResolved() })
       }
     }
   }
   q!.drain()
 }
 
-async function snapshot() {
+/** The room's current duel. `pushState` false: only learn the finalists (the history is replayed instead). */
+async function snapshot(pushState: boolean) {
   const id = useNet.getState().roomId!
   const room = useNet.getState().room!
   // (phase, round, seats, lives, broken, covers, sudden, submitted, champion); phase 1 = Playing, 2 = Revealing.
@@ -101,11 +104,12 @@ async function snapshot() {
   // Finalists with you first (your row is nearest the camera).
   const fin = [...seats].sort((x, y) => Number(y === ME) - Number(x === ME)) as [number, number]
   D().goOnline(Array.from({ length: 8 }, (_, k) => !!(room.botMask & (1 << k))), fin)
-  if (phase === 1 || phase === 2) {
+  if (pushState && (phase === 1 || phase === 2)) {
     // Rejoining mid-duel.
     push('open', {
       round,
       open: true,
+      key: `open:${round}`,
       apply: () =>
         D().netOpen({
           round,
@@ -117,13 +121,16 @@ async function snapshot() {
         }),
     })
     seats.forEach((seat, k) => {
-      if (submitted & (1 << k)) push('locked', { round, apply: () => D().netLocked(seat) })
+      if (submitted & (1 << k)) push('locked', { round, key: `locked:${round}:${seat}`, apply: () => D().netLocked(seat) })
     })
-    if (phase === 2) push('resolved', { round, apply: () => D().netResolved() })
+    if (phase === 2) push('resolved', { round, key: `resolved:${round}`, apply: () => D().netResolved() })
   }
 }
 
-export async function startDuelDriver() {
+const haveOpening = () => eventHistory().some((g) => g.some((e) => e.source === 'duel' && e.name === 'RoundOpened' && num(e.args.round) === 1))
+
+/** `fromStart`: the show has just finished Game 2 here, so play the duel from round 1 (see startPathDriver). */
+export async function startDuelDriver(fromStart = false) {
   stopDuelDriver()
   const id = () => useNet.getState().roomId!
   duelHooks.move = async (hide, shot) => {
@@ -131,7 +138,8 @@ export async function startDuelDriver() {
     await send({ address: ADDR.duel, abi, functionName: 'move', args: [id(), enc.handles[0], enc.handles[1], enc.proof] })
   }
   q = new ShowQueue(() => D().round, ready)
-  await snapshot()
+  await snapshot(!(fromStart && haveOpening()))
+  onGroups(eventHistory())
   unsub = onEvents(onGroups)
   q.start()
 }

@@ -6,11 +6,14 @@ export interface QueueItem {
   round: number
   /** An opening of `round` (stale once the show is on that round or later). */
   open?: boolean
+  /** Same key, same thing: a second copy (state read at start, then its event replayed) is ignored. */
+  key?: string
   apply: () => void
 }
 
 export class ShowQueue {
   private items: QueueItem[] = []
+  private keys = new Set<string>()
   private timer = 0
   private currentRound: () => number
   private ready: (item: QueueItem) => boolean
@@ -19,6 +22,10 @@ export class ShowQueue {
     this.ready = ready
   }
   push(item: QueueItem) {
+    if (item.key) {
+      if (this.keys.has(item.key)) return
+      this.keys.add(item.key)
+    }
     this.items.push(item)
   }
   start() {
@@ -27,6 +34,7 @@ export class ShowQueue {
   stop() {
     clearInterval(this.timer)
     this.items = []
+    this.keys.clear()
   }
   drain() {
     while (this.items.length) {

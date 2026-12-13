@@ -63,6 +63,9 @@ export function onEvents(fn: (groups: RoomEvent[][]) => void) {
 
 let poller: RoomPoller | null = null
 let chores = 0
+/** Every event group of the room read so far, in chain order (a driver that starts late replays it). */
+let history: RoomEvent[][] = []
+export const eventHistory = () => history
 
 const ROOM_KEY = 'jumble.room'
 
@@ -170,9 +173,11 @@ export const useNet = create<NetState>((set, get) => {
     url.searchParams.set('room', id.toString())
     window.history.replaceState(null, '', url)
     poller?.stop()
+    history = []
     // The poller reads from the block the room was made in, so the list is whole after a reload too.
     useLedger.getState().begin(id)
     poller = new RoomPoller(id, await roomStartBlock(id), (groups) => {
+      history = history.concat(groups)
       useLedger.getState().add(groups)
       // Tournament events change the room; refresh it before the games see the batch.
       if (groups.some((g) => g.some((e) => e.source === 'tournament'))) void get().refreshRoom()
@@ -223,6 +228,7 @@ export const useNet = create<NetState>((set, get) => {
     leave() {
       poller?.stop()
       poller = null
+      history = []
       clearInterval(chores)
       try {
         localStorage.removeItem(ROOM_KEY)
