@@ -9,8 +9,32 @@ and opened only by threshold decryption with proofs the contracts check.
 Built for the Zama Developer Program, Mainnet Season 5, Confidential Gaming bounty.
 
 - **Network:** Ethereum Sepolia (chain id 11155111)
-- **Live build:** _link added at submission_
+- **Live build:** https://jumble-games.vercel.app
 - **Demo video:** _link added at submission_
+
+## Why this game needs Zama
+
+On an ordinary chain, contract storage and pending transactions are public, so a game can't keep a
+secret floor, a secret path or a sealed move. The usual workarounds are a trusted game server, which
+knows every secret, or commit-reveal, which adds a round trip and lets a player stall by never
+revealing. Every feature below depends on a specific Zama FHEVM capability.
+
+| # | What you see in the game | Without Zama | Zama feature that makes it possible |
+|---|---|---|---|
+| 1 | **Game 1: a floor with hidden trapdoors.** Some of the 32 tiles drop you, new trapdoors appear every round, and nobody can tell which tiles they are. | The layout would be readable from storage, so everyone would stand on safe tiles. | **Encrypted state** (`euint32` bitmask) drawn with **encrypted randomness** (`FHE.randEuint32`) |
+| 2 | **Game 1: who fell is revealed, the floor is not.** Only the tiles somebody stood on are opened. The rest of the floor stays secret forever. | Checking a step means reading the whole layout. | **Computation on ciphertexts** (`FHE.and`, `FHE.shl`, `FHE.ne`) and **selective public decryption** (`FHE.makePubliclyDecryptable`) of just the result bits |
+| 3 | **Game 1: a fair second-chance wheel.** | On-chain randomness (blockhash, prevrandao) can be predicted or nudged. | **Encrypted randomness** (`FHE.randEuint*`), unknown to everyone until it's decrypted |
+| 4 | **Game 2: a hidden path.** 5 rows, each with 2 secret safe pillars. | Same problem as the floor: the path is in readable storage. | **Encrypted state** (`euint8` rows) and **encrypted randomness** (`FHE.randEuint8`) |
+| 5 | **Game 2: secret column choices.** Runners can't copy the player who moves first. | Moves sit in the mempool in the clear and can be copied or front-run. | **Encrypted inputs** (`externalEuint8`, `FHE.fromExternal` with input proofs) |
+| 6 | **Game 2: a private hint after a miss.** Only the runner who fell learns which side the path is on. | A contract can't tell one player something the others can't read. | **Access control** (`FHE.allow`) and **user decryption**: only that player holds the key to their hint |
+| 7 | **Game 2: one public bit per runner.** Everyone sees "advanced: yes/no". Columns stay hidden, and the path is published only when the game ends. | Revealing the result would reveal the inputs. | **Encrypted comparisons and branching** (`FHE.select`, `FHE.lt`, `FHE.or`, `FHE.min/max`), then decrypting only the output |
+| 8 | **Games 2 and 3: bots that can't cheat.** A bot's plan is hidden, including from whoever runs it. | Bot logic and choices are public, or need a trusted server. | **Encrypted state and randomness** computed inside the contract |
+| 9 | **Game 3: sealed simultaneous moves.** Each finalist picks a cover to hide behind and one to shoot at. Nobody, the contract included, can read a move until both are sealed. | The second mover sees the first move, or commit-reveal lets a player refuse to reveal. | **Encrypted inputs** revealed together in one batch (`FHE.makePubliclyDecryptable`) |
+| 10 | **Game 3: a fair tie-break coin.** | Same problem as the wheel. | **Encrypted randomness** (`FHE.randEbool`) |
+| 11 | **No server, no admin, anyone can audit.** Every result is a decryption the contract verifies, so a reveal can't be forged or replayed. | You would have to trust a backend that knows every secret. | **Threshold decryption** by Zama's KMS, with **decryption proofs checked on-chain** (`FHE.checkSignatures`) |
+
+In short, Zama gives the contracts hidden state, hidden inputs, hidden randomness and computation on
+secrets. It also controls exactly who can see what and when, and proves every reveal on-chain.
 
 ## The three games
 
@@ -27,7 +51,8 @@ and the reason for it is in [`DECISIONS.md`](DECISIONS.md).
 
 You need a desktop browser. Practice needs nothing else; online play needs a little Sepolia ETH.
 
-1. Open the game and choose **Practice** (offline, simulated, instant) or **Play online** (Sepolia).
+1. Open the game and choose **Play online** (Sepolia). A small *Offline demo* link under the menu runs a
+   simulated tournament in the browser with nothing sent on-chain, useful only for a quick look at the show.
 2. Online, either connect MetaMask or play as a guest.
    - **MetaMask:** you sign one message. The game derives a *game wallet* from that signature, so the
      same wallet gets the same game wallet on any device. One MetaMask transaction then sends it
@@ -115,7 +140,7 @@ finalize(cleartexts, proof) ► FHE.checkSignatures, apply the result,
   returns the signed decryption; the on-chain `finalize` follows in the background. Every wait is
   covered by the show (suspense scenes, set changes), never a bare spinner.
 
-### Where Zama does the work
+### Where Zama does the work (summary per game)
 
 | | Encrypted randomness | Encrypted inputs | Computed on ciphertexts | Private (user) decryption | Public decryption with proof |
 |---|---|---|---|---|---|

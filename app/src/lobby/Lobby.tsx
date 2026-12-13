@@ -147,18 +147,17 @@ function Title({ onOnline, onPractice, onHowTo }: { onOnline: () => void; onPrac
       </h1>
       <p className="title-sub">Eight players. Three games. One champion. Every secret sealed on-chain with Zama.</p>
       <div className="menu">
-        <button className="menu-btn primary" onClick={onOnline}>
+        <button className="menu-btn primary hero" onClick={onOnline}>
           <span className="menu-label">Play online</span>
-          <span className="menu-note">Sepolia · real encryption · friends or bots</span>
-        </button>
-        <button className="menu-btn" onClick={onPractice}>
-          <span className="menu-label">Practice</span>
-          <span className="menu-note">Instant · you against 7 bots</span>
+          <span className="menu-note">On Sepolia · every secret encrypted with Zama · friends or bots</span>
         </button>
         <button className="menu-btn quiet" onClick={onHowTo}>
           <span className="menu-label">How to play</span>
         </button>
       </div>
+      <button className="link offline-link" onClick={onPractice} title="Simulated in your browser: no encryption, nothing sent on-chain">
+        Offline demo: simulated, nothing on-chain →
+      </button>
     </div>
   )
 }
@@ -190,7 +189,7 @@ function Select({ onBack, onGo }: { onBack: () => void; onGo: (seat: number) => 
         <button className="link" onClick={onBack}>
           ← Back
         </button>
-        <span className="kicker">Choose your contestant</span>
+        <span className="kicker">Offline demo · choose your contestant</span>
       </div>
       <div className="select-card">
         <button className="arrow" aria-label="Previous contestant" onClick={() => pick(focus - 1)}>
