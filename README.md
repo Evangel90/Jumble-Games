@@ -111,15 +111,35 @@ Deployed 2026-12-07. The full record is [`contracts/deployments/sepolia.json`](c
 
 ## How it works
 
-```
-browser (game wallet)                    Sepolia                         Zama
-─────────────────────                    ───────                         ────
-encrypt move ───────────────► game module: FHE.fromExternal, resolve
-                              on ciphertexts, RevealQueued(handles) ───► coprocessor computes
-decryptPublicValues(handles) ◄──────────────────────────────────────── KMS: cleartexts + proof
-play the reveal
-finalize(cleartexts, proof) ► FHE.checkSignatures, apply the result,
-                              open the next round
+One round, from a player's move to the next round opening:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Player
+    participant B as Browser (game wallet)
+    participant G as Game contract (Sepolia)
+    participant C as Zama coprocessor
+    participant K as Zama KMS (via relayer)
+
+    P->>B: choose a column (Game 2) or covers (Game 3)
+    B->>B: encrypt the move with the Zama SDK
+    B->>G: send move (ciphertext + input proof)
+    G->>G: FHE.fromExternal checks the proof
+    Note over B,G: Game 1 tile picks are sent in the clear, the floor under them stays encrypted
+    Note over G,C: last move in, or deadline passed and anyone calls advance()
+    G->>C: resolve the round on ciphertexts (FHE.and, select, lt...)
+    C-->>G: encrypted results
+    G->>G: makePubliclyDecryptable(results), emit RevealQueued
+    B->>K: request public decryption of the result handles
+    K-->>B: cleartexts + threshold signatures
+    B->>P: play the reveal on stage
+    B->>G: finalize(cleartexts, proof)
+    G->>G: FHE.checkSignatures, apply result, open next round
+    opt a player missed the path (Game 2)
+        B->>K: user decryption of their own hint
+        K-->>B: hint, readable by this player only
+    end
 ```
 
 - **Players call the game contracts directly.** An encrypted input's proof is bound to the contract
