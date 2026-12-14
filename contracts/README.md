@@ -13,6 +13,8 @@ Solidity contracts for Jumble Games on Zama FHEVM (Ethereum Sepolia). Built from
 | `contracts/games/TrapdoorFloor.sol` | Game 1: encrypted 32-tile floor, public picks, second-chance wheel.                                                                                                      |
 | `contracts/games/HiddenPath.sol`    | Game 2: encrypted path, encrypted columns, private hint after a miss. |
 | `contracts/games/CoverDuel.sol`     | Game 3: sealed simultaneous moves, lives, sudden death, coin.                                                                                                            |
+| `contracts/prize/JumbleCup.sol`     | The champion's prize: an OpenZeppelin ERC7984 confidential token. The champion of a finished room claims a random encrypted amount; it reads `Tournament` and has no owner. |
+| `contracts/test/StageSkipper.sol`   | Test-only game module that ends a stage with any result, so the cup tests can finish a real `Tournament` quickly. Never deployed. |
 | `contracts/test/*Harness.sol`       | Test-only subclasses that let a test set a known floor, path or move. Never deployed.                                                                                    |
 | `contracts/spike/RevealSpike.sol`   | The day-1 measurement contract: reveal latency, gas per FHE operation and the HCU depth limit. Kept because the numbers in the notes come from it. Not part of the game. |
 
@@ -48,6 +50,8 @@ transactions. The HCU figures use the protocol's price table.
    npm run deploy:sepolia   # deploys all four contracts, registers the modules,
                             # writes deployments/sepolia.json and the app's ABI + addresses
    npm run smoke:sepolia    # plays Game 1 and one round each of Games 3 and 2 on the live contracts
+   npm run deploy:cup       # deploys JumbleCup next to the recorded Tournament and adds it
+                            # to deployments/sepolia.json (the app shows "Claim your cup" once it's there)
    ```
 
 Other scripts:
