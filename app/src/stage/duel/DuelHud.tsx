@@ -6,6 +6,7 @@ import { useShow } from "../show";
 import { CAST, ME } from "../trapdoor/round";
 import { useNet } from "../../chain/net";
 import { Credits } from "../Credits";
+import { CupClaim } from "../CupClaim";
 import {
   BREAK_ROUND,
   IMPACT_AT,
@@ -311,6 +312,7 @@ export function DuelHud() {
                       ? `${CAST[st.champion].name} wins the final`
                       : `${CAST[st.champion].name} is the champion`}
                 </div>
+                {st.online && <CupClaim />}
                 {!st.online && (
                   <button className="cta" onClick={st.replay}>
                     Play the final again

@@ -33,6 +33,12 @@
       "block": 12287120,
       "tx": "0xc0ff4ffef0a84f42a432ba18ebcbd30f5527f29bb9c2eb230dd1d98165f41a5f",
       "gasUsed": "16623707"
+    },
+    "JumbleCup": {
+      "address": "0x46423cc88fCdE6Ed70Ed660d839E639263bA819b",
+      "block": 12339167,
+      "tx": "0xc74ef8e0c5e0354f7b391e4e44dd455c27c8504a792a634bf3ec35fcedbdd172",
+      "gasUsed": "15443905"
     }
   },
   "modules": {

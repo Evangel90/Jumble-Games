@@ -26,6 +26,7 @@
   "dependencies": {
     "@fhevm/mock-utils": "^0.4.2",
     "@fhevm/solidity": "^0.11.1",
+    "@openzeppelin/confidential-contracts": "^0.5.3",
     "encrypted-types": "^0.0.4"
   },
   "devDependencies": {
@@ -81,6 +82,7 @@
     "typechain": "cross-env TS_NODE_TRANSPILE_ONLY=true hardhat typechain",
     "chain": "hardhat node --network hardhat --no-deploy",
     "deploy:sepolia": "hardhat run scripts/deploy-sepolia.ts --network sepolia",
+    "deploy:cup": "hardhat run scripts/deploy-cup.ts --network sepolia",
     "verify:sepolia": "hardhat verify --network sepolia",
     "spike:sepolia": "hardhat run scripts/spike-sepolia.ts --network sepolia",
     "typecheck": "tsc --noEmit -p tsconfig.json",

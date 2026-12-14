@@ -86,7 +86,7 @@ npm run dev            # http://localhost:5173
 # the contracts
 cd contracts
 npm install
-npx hardhat test       # mock mode: 40 tests, prints gas and HCU per function
+npx hardhat test       # mock mode: 45 tests, prints gas and HCU per function
 ```
 
 The app talks to the contracts recorded in `app/src/chain/deployments.json`. It uses a public
@@ -108,6 +108,19 @@ Deployed 2026-12-07. The full record is [`contracts/deployments/sepolia.json`](c
 | `TrapdoorFloor` | Game 1 | [`0xf7Fbf86f982bF2155D6959A90748396188bf753D`](https://sepolia.etherscan.io/address/0xf7Fbf86f982bF2155D6959A90748396188bf753D) |
 | `HiddenPath` | Game 2 | [`0xaA1Cca26770a89c5633651ed4498D6933D7Bd56a`](https://sepolia.etherscan.io/address/0xaA1Cca26770a89c5633651ed4498D6933D7Bd56a) |
 | `CoverDuel` | Game 3 | [`0xDf1E90577944Dc918C18dA7c6CF215066214131C`](https://sepolia.etherscan.io/address/0xDf1E90577944Dc918C18dA7c6CF215066214131C) |
+| `JumbleCup` | The champion's secret prize: an OpenZeppelin ERC7984 confidential token. Added 2026-12-14; reads `Tournament`, changes nothing in it. | [`0x46423cc88fCdE6Ed70Ed660d839E639263bA819b`](https://sepolia.etherscan.io/address/0x46423cc88fCdE6Ed70Ed660d839E639263bA819b) |
+
+### The champion's secret prize (OpenZeppelin ERC7984)
+
+[`JumbleCup`](contracts/contracts/prize/JumbleCup.sol) is a confidential token built on
+[OpenZeppelin Confidential Contracts](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts)
+(`ERC7984`). When a tournament ends, its champion calls `claimCup(roomId)` and receives a random
+prize of 100 to 1123 CUP drawn with `FHE.randEuint64`. The amount is never public: only the champion
+can decrypt their balance, and cups move with ERC7984 confidential transfers. The contract checks the
+finished room and the winning seat by reading `Tournament`, so it has no owner and needs no change to
+the game contracts. Each room pays out once, and a bot champion leaves nothing to claim.
+On the champion screen of an online game, **Claim your cup** mints it and shows the amount to the
+champion alone. Tests: [`test/JumbleCup.ts`](contracts/test/JumbleCup.ts) (mock mode).
 
 ## How it works
 

@@ -1373,3 +1373,34 @@
     max-height: 30vh;
   }
 }
+
+/* ---- the champion's secret prize (JumbleCup, shown only once it's deployed) ---- */
+.cup-claim {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  text-align: center;
+}
+.cup-note {
+  font-size: 14px;
+  line-height: 1.4;
+  color: #c7cdd9;
+  max-width: 420px;
+}
+.cup-note a {
+  color: var(--cyan);
+}
+.cup-total {
+  font: 700 20px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+.cup-total b {
+  font-family: 'Anton', sans-serif;
+  font-size: 38px;
+  letter-spacing: 0;
+  margin-right: 6px;
+}

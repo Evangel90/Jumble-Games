@@ -7,6 +7,7 @@ const CONTRACTS: [string, string][] = [
   ['Trapdoor Floor', ADDR.floor],
   ['Hidden Path', ADDR.path],
   ['Cover Duel', ADDR.duel],
+  ...(ADDR.cup ? ([['Jumble Cup (prize)', ADDR.cup]] as [string, string][]) : []),
 ]
 const short = (h: string) => `${h.slice(0, 8)}…${h.slice(-6)}`
 

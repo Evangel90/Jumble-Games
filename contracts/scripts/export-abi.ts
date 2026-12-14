@@ -1,6 +1,6 @@
 /**
  * Regenerates the app's chain bindings from the compiled artifacts and the Sepolia deployment record:
- *   app/src/chain/abi.ts           `as const` ABI arrays (Tournament + the 3 game modules)
+ *   app/src/chain/abi.ts           `as const` ABI arrays (Tournament, the 3 game modules, JumbleCup)
  *   app/src/chain/deployments.json copy of contracts/deployments/sepolia.json
  *
  *   npx hardhat compile && npx ts-node scripts/export-abi.ts      (or: npm run export:abi)
@@ -19,6 +19,7 @@ const CONTRACTS: [name: string, artifact: string][] = [
   ["TrapdoorFloor", "contracts/games/TrapdoorFloor.sol/TrapdoorFloor.json"],
   ["HiddenPath", "contracts/games/HiddenPath.sol/HiddenPath.json"],
   ["CoverDuel", "contracts/games/CoverDuel.sol/CoverDuel.json"],
+  ["JumbleCup", "contracts/prize/JumbleCup.sol/JumbleCup.json"],
 ];
 
 export function exportAbi() {
@@ -32,7 +33,7 @@ export function exportAbi() {
   for (const [name, path] of CONTRACTS) {
     const artifact = JSON.parse(readFileSync(resolve(ROOT, "artifacts", path), "utf8"));
     const names = new Set(artifact.abi.map((e: { name?: string }) => e.name));
-    if (name !== "Tournament") {
+    if (name !== "Tournament" && name !== "JumbleCup") {
       for (const required of ["finalize", "pendingReveal", "RevealQueued", "RevealFinalized"]) {
         if (!names.has(required)) throw new Error(`${name} ABI is missing inherited RevealQueue member ${required}`);
       }
