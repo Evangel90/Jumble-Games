@@ -15,9 +15,9 @@ it.
 
 Built for the **Zama Developer Program, Mainnet Season 5** (confidential onchain games).
 
-[![Watch the Jumble Games pitch and demo on YouTube](https://img.youtube.com/vi/7Szz_Tio8xA/maxresdefault.jpg)](https://youtu.be/7Szz_Tio8xA)
+[![Watch the Jumble Games demo video on YouTube](https://img.youtube.com/vi/7Szz_Tio8xA/maxresdefault.jpg)](https://youtu.be/7Szz_Tio8xA)
 
-<p align="center"><b>▶️ <a href="https://youtu.be/7Szz_Tio8xA">Watch the 3-minute pitch and demo</a></b></p>
+<p align="center"><b>▶️ <a href="https://youtu.be/7Szz_Tio8xA">Watch the demo video</a></b></p>
 
 | | |
 |---|---|
