@@ -142,12 +142,12 @@ function Guide({ onClose, onDemo }: { onClose: () => void; onDemo: () => void })
   return (
     <aside className="guide" role="dialog" aria-label="Quick guide">
       <div className="fo-panel-head">
-        <span className="kicker">Welcome to the Dome</span>
+        <span className="kicker">Welcome to the Jumble Dome</span>
         <button className="link" onClick={onClose} aria-label="Close the guide">
           ✕
         </button>
       </div>
-      <p className="guide-lead">A 3D game show: 8 contestants, 3 games, 1 champion. Here's where to start.</p>
+      <p className="guide-lead">A 3D game-show stadium: 8 contestants, 3 games, 1 champion. Here's where to start.</p>
       <ol className="guide-steps">
         <li>
           <b>Play online</b>

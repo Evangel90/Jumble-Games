@@ -2,7 +2,7 @@
 
 **A 3D game-show tournament where every secret lives encrypted on-chain.**
 
-Eight contestants walk into the Dome. Four survive the **Trapdoor Floor**, two cross the **Hidden Path**,
+Eight contestants walk into the Jumble Dome, a 3D game-show stadium. Four survive the **Trapdoor Floor**, two cross the **Hidden Path**,
 and one wins the **Cover Duel** and lifts the cup. The hidden floor, the hidden path and the finalists'
 sealed moves are encrypted on Ethereum Sepolia with [Zama](https://docs.zama.org)'s fully homomorphic
 encryption (FHE). The contracts play the game on that encrypted data, and nobody can peek: not the other
