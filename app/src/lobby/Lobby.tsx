@@ -441,10 +441,9 @@ function Online({ onBack }: { onBack: () => void }) {
         onBack={() => setSolo(false)}
         onGo={async (character, game) => {
           castAs(character)
-          await useNet.getState().createPractice(game)
-          const room = useNet.getState().roomId
-          if (room !== null) rememberSoloCast(room, character)
-          else castAs(0)
+          // Saved the moment the room exists: the show attaches to it right away and reads it then.
+          await useNet.getState().createPractice(game, (room) => rememberSoloCast(room, character))
+          if (useNet.getState().roomId === null) castAs(0)
           setSolo(false)
         }}
       />

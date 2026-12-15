@@ -43,7 +43,8 @@ interface NetState {
   /** Seats whose players are humans (not bots). */
   humans: () => number[]
   createRoom: () => Promise<void>
-  createPractice: (stage: 1 | 2 | 3) => Promise<void>
+  /** `onRoom` runs as soon as the room number is known, before the show attaches to it. */
+  createPractice: (stage: 1 | 2 | 3, onRoom?: (id: bigint) => void) => Promise<void>
   joinRoom: (id: bigint) => Promise<void>
   startRoom: () => Promise<void>
   /** Re-attach to a room you're already seated in (reload, another device). */
@@ -206,10 +207,11 @@ export const useNet = create<NetState>((set, get) => {
         rememberStart(id, rc.blockNumber)
         await begin(id, false)
       }),
-    createPractice: (stage) =>
+    createPractice: (stage, onRoom) =>
       wrap('Setting up your practice room on Sepolia…', async () => {
         const rc = await send({ address: ADDR.tournament, abi: tournamentAbi, functionName: 'createPracticeRoom', args: [stage] })
         const id = roomFromReceipt(rc.logs)
+        onRoom?.(id)
         rememberStart(id, rc.blockNumber)
         await begin(id, true)
       }),
