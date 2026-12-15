@@ -137,8 +137,9 @@ under 0.001.
      [Google Cloud](https://cloud.google.com/application/web3/faucet/ethereum/sepolia),
      [pk910](https://sepolia-faucet.pk910.de),
      [Alchemy](https://www.alchemy.com/faucets/ethereum-sepolia).
-3. **Create a room** and share its link, **join** a friend's room, or **play solo** against bots. The host
-   presses start, and empty seats become bots.
+3. **Create a room** and share its link, **join** a friend's room, or play **Solo vs bots**: pick your
+   contestant and start with the full show, Game 2 or the final. In a room, the host presses start and
+   empty seats become bots.
 4. Play the three games. If your 30 seconds run out, the game sends the move you had highlighted, or a
    random one.
 5. Win, and **claim your cup**. At the end, the credits list **every transaction of the tournament** with
@@ -146,7 +147,8 @@ under 0.001.
 
 **Empty wallet** in the lobby sends whatever is left in the game wallet back to you. A reload resumes
 where you were, because all the state is on-chain. The rules are also in the game (title screen →
-*How to play*), and a small *Offline demo* link runs a simulated tournament with nothing sent on-chain.
+*How to play*), first-time visitors get a quick guide to the buttons, and the *Offline demo* runs the
+whole show in the browser with nothing sent on-chain, from any of the three games.
 
 ---
 

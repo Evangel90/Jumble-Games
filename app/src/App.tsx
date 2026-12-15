@@ -49,8 +49,15 @@ export default function App() {
       <>
         <TabGate />
         <Lobby
-        onPractice={(seat) => {
+        onPractice={(seat, game) => {
           applySeat(seat)
+          // Start where the player chose: Game 2 with three random rivals, or the final against one.
+          const others = [0, 1, 2, 3, 4, 5, 6, 7].filter((x) => x !== seat).sort(() => Math.random() - 0.5)
+          useShow.setState({
+            game,
+            runners: game === 2 ? [seat, ...others.slice(0, 3)].sort((a, b) => a - b) : [],
+            finalists: game === 3 ? [seat, others[0]] : [],
+          })
           // Audio already started on the menus: go straight into the show, no "Enter" click.
           useShow.setState({ carriedOver: score.started })
           setScreen('practice')

@@ -11,7 +11,7 @@ import { crowdReact } from '../stage/fx'
 import { FrontScene, useFront } from '../front/FrontScene'
 import { BIOS } from '../front/bios'
 import { HowTo } from '../front/HowTo'
-import { cleanNick, useProfile } from '../front/profile'
+import { castAs, cleanNick, rememberSoloCast, useProfile } from '../front/profile'
 import { isAddress, type Address } from 'viem'
 import './lobby.css'
 
@@ -36,7 +36,9 @@ type Panel = 'title' | 'select' | 'online'
  * the show; or (online) game key → room → the show. Practice runs in the browser on a
  * simulated chain; online play is a Tournament room on Sepolia.
  */
-export function Lobby({ onPractice }: { onPractice: (seat: number) => void }) {
+export type StartGame = 1 | 2 | 3
+
+export function Lobby({ onPractice }: { onPractice: (seat: number, game: StartGame) => void }) {
   const [panel, setPanelState] = useState<Panel>(() => (savedRoom() !== null || useSession.getState().recovered ? 'online' : 'title'))
   // Menus are pages in the browser's history: Back (or a swipe back on a phone) goes up a level.
   const setPanel = (p: Panel) => {
@@ -53,6 +55,11 @@ export function Lobby({ onPractice }: { onPractice: (seat: number) => void }) {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
   const [howTo, setHowTo] = useState(false)
+  const [guide, setGuide] = useState(() => !seenGuide())
+  const closeGuide = () => {
+    markGuideSeen()
+    setGuide(false)
+  }
   const [ready, setReady] = useState(false)
   const { progress, active } = useProgress()
   const booting = !ready || (active && progress < 100)
@@ -80,15 +87,100 @@ export function Lobby({ onPractice }: { onPractice: (seat: number) => void }) {
               setPanel('select')
             }}
             onHowTo={() => setHowTo(true)}
+            onGuide={() => setGuide(true)}
           />
         ) : panel === 'select' ? (
-          <Select onBack={() => setPanel('title')} onGo={onPractice} />
+          <Select
+            kicker="Offline demo · choose your contestant"
+            goLabel="Start the show"
+            note="Simulated in your browser: no wallet, nothing sent on-chain. Stats are flavour only: every contestant plays by the same rules."
+            onBack={() => setPanel('title')}
+            onGo={onPractice}
+          />
         ) : (
           <Online onBack={() => setPanel('title')} />
         )}
         {howTo && <HowTo onClose={() => setHowTo(false)} />}
+        {!booting && panel === 'title' && guide && (
+          <Guide
+            onClose={closeGuide}
+            onDemo={() => {
+              closeGuide()
+              crowdReact('cheer', 0.8)
+              setPanel('select')
+            }}
+          />
+        )}
       </div>
     </div>
+  )
+}
+
+const GUIDE_KEY = 'jumble.guided'
+const seenGuide = () => {
+  try {
+    return localStorage.getItem(GUIDE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+const markGuideSeen = () => {
+  try {
+    localStorage.setItem(GUIDE_KEY, '1')
+  } catch {
+    /* private mode */
+  }
+}
+
+/** First visit: what each button on the title does, and that the whole show runs offline too. */
+function Guide({ onClose, onDemo }: { onClose: () => void; onDemo: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [onClose])
+  return (
+    <aside className="guide" role="dialog" aria-label="Quick guide">
+      <div className="fo-panel-head">
+        <span className="kicker">Welcome to the Dome</span>
+        <button className="link" onClick={onClose} aria-label="Close the guide">
+          ✕
+        </button>
+      </div>
+      <p className="guide-lead">A 3D game show: 8 contestants, 3 games, 1 champion. Here's where to start.</p>
+      <ol className="guide-steps">
+        <li>
+          <b>Play online</b>
+          <span>
+            The real game on Sepolia, every secret encrypted with Zama. Connect MetaMask or play as a guest, then invite friends or
+            play <em>solo vs bots</em>, picking your contestant and the game to start at.
+          </span>
+        </li>
+        <li>
+          <b>How to play</b>
+          <span>The rules of all three games in a minute.</span>
+        </li>
+        <li>
+          <b>Offline demo</b>
+          <span>
+            The whole show in your browser: no wallet and nothing on-chain. Pick a contestant and start from the first game, Game 2 or the
+            final.
+          </span>
+        </li>
+        <li>
+          <b>Sound</b>
+          <span>Top right. The show has music and live commentary.</span>
+        </li>
+      </ol>
+      <div className="lobby-row">
+        <button className="menu-btn primary" onClick={onDemo}>
+          <span className="menu-label">Try the offline demo</span>
+        </button>
+        <button className="chip-btn big" onClick={onClose}>
+          Got it
+        </button>
+      </div>
+    </aside>
   )
 }
 
@@ -136,7 +228,7 @@ function Boot({ progress }: { progress: number }) {
   )
 }
 
-function Title({ onOnline, onPractice, onHowTo }: { onOnline: () => void; onPractice: () => void; onHowTo: () => void }) {
+function Title({ onOnline, onPractice, onHowTo, onGuide }: { onOnline: () => void; onPractice: () => void; onHowTo: () => void; onGuide: () => void }) {
   return (
     <div className="title-block">
       <div className="kicker">Tonight · Live from the Dome</div>
@@ -155,6 +247,9 @@ function Title({ onOnline, onPractice, onHowTo }: { onOnline: () => void; onPrac
           <span className="menu-label">How to play</span>
         </button>
       </div>
+      <button className="link guide-link" onClick={onGuide}>
+        New here? Quick guide
+      </button>
       <button className="link offline-link" onClick={onPractice} title="Simulated in your browser: no encryption, nothing sent on-chain">
         Offline demo: simulated, nothing on-chain →
       </button>
@@ -162,8 +257,29 @@ function Title({ onOnline, onPractice, onHowTo }: { onOnline: () => void; onPrac
   )
 }
 
-function Select({ onBack, onGo }: { onBack: () => void; onGo: (seat: number) => void }) {
+const STARTS: { game: StartGame; label: string; note: string }[] = [
+  { game: 1, label: 'Full show', note: '8 players, all three games' },
+  { game: 2, label: 'Game 2', note: 'Hidden Path, 4 players' },
+  { game: 3, label: 'Final', note: 'Cover Duel, 1 on 1' },
+]
+
+function Select({
+  kicker,
+  goLabel,
+  note,
+  busy = false,
+  onBack,
+  onGo,
+}: {
+  kicker: string
+  goLabel: string
+  note: string
+  busy?: boolean
+  onBack: () => void
+  onGo: (seat: number, game: StartGame) => void
+}) {
   const focus = useFront((s) => s.focus)
+  const [game, setGame] = useState<StartGame>(1)
   const { nick, setNick, setSeat } = useProfile()
   const c = CAST[focus]
   const bio = BIOS[c.id]
@@ -189,7 +305,7 @@ function Select({ onBack, onGo }: { onBack: () => void; onGo: (seat: number) => 
         <button className="link" onClick={onBack}>
           ← Back
         </button>
-        <span className="kicker">Offline demo · choose your contestant</span>
+        <span className="kicker">{kicker}</span>
       </div>
       <div className="select-card">
         <button className="arrow" aria-label="Previous contestant" onClick={() => pick(focus - 1)}>
@@ -228,21 +344,32 @@ function Select({ onBack, onGo }: { onBack: () => void; onGo: (seat: number) => 
         ))}
       </div>
       <div className="select-go">
+        <div className="start-at" role="radiogroup" aria-label="Where to start">
+          <span>Start at</span>
+          <div>
+            {STARTS.map((o) => (
+              <button key={o.game} role="radio" aria-checked={game === o.game} className={game === o.game ? 'on' : ''} title={o.note} onClick={() => setGame(o.game)}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="nick">
           <span>Your name on the show</span>
           <input value={nick} placeholder={c.name} maxLength={14} onChange={(e) => setNick(cleanNick(e.target.value))} />
         </label>
         <button
           className="menu-btn primary go"
+          disabled={busy}
           onClick={() => {
             crowdReact('ovation', 1)
-            onGo(focus)
+            onGo(focus, game)
           }}
         >
-          <span className="menu-label">Start the show</span>
+          <span className="menu-label">{goLabel}</span>
         </button>
       </div>
-      <p className="fine">Stats are flavour only: every contestant plays by the same rules.</p>
+      <p className="fine">{note}</p>
     </div>
   )
 }
@@ -252,7 +379,12 @@ function Online({ onBack }: { onBack: () => void }) {
   const net = useNet()
   const [joinId, setJoinId] = useState('')
   const [emptying, setEmptying] = useState(false)
+  const [solo, setSolo] = useState(false)
   const wanted = savedRoom()
+  // The set follows the picker: the focused contestant on their pedestal.
+  useEffect(() => {
+    useFront.setState(solo ? { view: 'select', focus: useProfile.getState().seat } : { view: 'lobby' })
+  }, [solo])
 
   // Start the FHE key download as soon as there's a session.
   useEffect(() => {
@@ -299,6 +431,24 @@ function Online({ onBack }: { onBack: () => void }) {
     )
 
   const low = s.balance < LOW_ETH
+  if (solo && net.roomId === null)
+    return (
+      <Select
+        kicker="Solo on Sepolia · your contestant"
+        goLabel={net.busy ? 'Setting up…' : 'Create my solo room'}
+        note="You against bots, for real on Sepolia: every move is a transaction from your game wallet, with no pop-ups, and every secret is encrypted with Zama."
+        busy={low || !!net.busy}
+        onBack={() => setSolo(false)}
+        onGo={async (character, game) => {
+          castAs(character)
+          await useNet.getState().createPractice(game)
+          const room = useNet.getState().roomId
+          if (room !== null) rememberSoloCast(room, character)
+          else castAs(0)
+          setSolo(false)
+        }}
+      />
+    )
   return (
     <div className="fo-panel">
       <div className="fo-panel-head">
@@ -332,16 +482,16 @@ function Online({ onBack }: { onBack: () => void }) {
             Refresh
           </button>
           <button
-            className="chip-btn"
+            className="chip-btn danger"
             disabled={!!net.busy}
-            title="Choose MetaMask or guest again"
+            title="Your game wallet stays saved in this browser: connect again to get it back"
             onClick={() => {
               // A seat belongs to its game wallet: changing wallet means stepping out of the room first.
               if (net.roomId !== null) net.leave()
               s.signOut()
             }}
           >
-            Switch wallet
+            Disconnect wallet
           </button>
           <button className="chip-btn" disabled={!!net.busy || s.balance === 0n} onClick={() => setEmptying(!emptying)}>
             Empty wallet
@@ -352,7 +502,7 @@ function Online({ onBack }: { onBack: () => void }) {
       {low && (
         <div className="lobby-warn">
           {s.guest
-            ? 'This guest game wallet has no Sepolia ETH yet, so the rooms below are locked. Copy the address, send it a little Sepolia ETH (e.g. from a faucet), then press Refresh. Or press Switch wallet to use MetaMask instead.'
+            ? 'This guest game wallet has no Sepolia ETH yet, so the rooms below are locked. Copy the address, send it a little Sepolia ETH (e.g. from a faucet), then press Refresh. Or press Disconnect wallet and connect MetaMask instead.'
             : 'Top up your game wallet with a little Sepolia ETH for gas. The rooms below unlock once it arrives.'}
         </div>
       )}
@@ -363,32 +513,35 @@ function Online({ onBack }: { onBack: () => void }) {
         <>
           <h3>Pick a room</h3>
           <div className="lobby-row">
-            <button className="menu-btn primary" disabled={low || !!net.busy} onClick={() => void net.createRoom()}>
+            <button
+              className="menu-btn primary"
+              disabled={low || !!net.busy}
+              onClick={() => {
+                castAs(0)
+                void net.createRoom()
+              }}
+            >
               <span className="menu-label">Create a room</span>
               <span className="menu-note">Invite friends with a link</span>
             </button>
-            <button className="menu-btn" disabled={low || !!net.busy} onClick={() => void net.createPractice(1)}>
-              <span className="menu-label">Solo vs 7 bots</span>
-              <span className="menu-note">The full show, on Sepolia</span>
+            <button className="menu-btn" disabled={low || !!net.busy} onClick={() => setSolo(true)}>
+              <span className="menu-label">Solo vs bots</span>
+              <span className="menu-note">Pick your contestant and where to start</span>
             </button>
           </div>
           <div className="lobby-row">
             <input inputMode="numeric" placeholder="Room number" value={joinId} onChange={(e) => setJoinId(e.target.value.replace(/\D/g, ''))} />
-            <button className="chip-btn big" disabled={low || !joinId || !!net.busy} onClick={() => void net.joinRoom(BigInt(joinId))}>
+            <button
+              className="chip-btn big"
+              disabled={low || !joinId || !!net.busy}
+              onClick={() => {
+                castAs(0)
+                void net.joinRoom(BigInt(joinId))
+              }}
+            >
               Join
             </button>
           </div>
-          <details className="lobby-more">
-            <summary>Practise one game on Sepolia</summary>
-            <div className="lobby-row">
-              <button className="chip-btn" disabled={low || !!net.busy} onClick={() => void net.createPractice(2)}>
-                Game 2 vs 3 bots
-              </button>
-              <button className="chip-btn" disabled={low || !!net.busy} onClick={() => void net.createPractice(3)}>
-                Final vs 1 bot
-              </button>
-            </div>
-          </details>
         </>
       ) : (
         <RoomView />

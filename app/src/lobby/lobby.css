@@ -775,3 +775,117 @@
 .recovery .fine {
   margin-bottom: 8px;
 }
+
+/* ---- where to start (contestant select) ------------------------------------------ */
+.start-at {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.start-at > span {
+  font: 600 12px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #9aa4b8;
+}
+.start-at > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.start-at button {
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.35);
+  color: #c3cad8;
+  font: 700 15px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.start-at button.on {
+  border-color: var(--seat, #ffd34d);
+  background: color-mix(in srgb, var(--seat, #ffd34d) 22%, transparent);
+  color: #fff;
+}
+
+/* ---- disconnect ------------------------------------------------------------------ */
+.chip-btn.danger {
+  border-color: rgba(255, 77, 94, 0.55);
+  background: rgba(255, 60, 80, 0.12);
+  color: #ff8a94;
+}
+.chip-btn.danger:hover:not(:disabled) {
+  background: rgba(255, 60, 80, 0.24);
+  color: #fff;
+}
+
+/* ---- first-visit guide ----------------------------------------------------------- */
+.guide-link {
+  font-size: 13px;
+  color: #ffd34d;
+}
+.guide {
+  position: absolute;
+  z-index: 30;
+  right: clamp(16px, 4vw, 56px);
+  bottom: clamp(16px, 6vh, 64px);
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 18px;
+  background: rgba(8, 10, 16, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 3px solid #ffd34d;
+  backdrop-filter: blur(14px);
+  animation: slide-in 0.5s 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.guide-lead {
+  margin: 0;
+  line-height: 1.45;
+  color: #c3cad8;
+}
+.guide-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.guide-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  column-gap: 10px;
+  row-gap: 2px;
+}
+.guide-steps li::before {
+  content: counter(step);
+  grid-row: span 2;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 211, 77, 0.14);
+  color: #ffd34d;
+  font: 700 14px 'Barlow Condensed', sans-serif;
+}
+.guide-steps b {
+  font: 700 16px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.guide-steps span {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #aab3c4;
+}
