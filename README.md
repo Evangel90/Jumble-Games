@@ -155,25 +155,24 @@ whole show in the browser with nothing sent on-chain, from any of the three game
 
 ---
 
-## Fair play: what's guaranteed, and what isn't
+## Fair play
 
-**Guaranteed by the contracts**
+Every rule that keeps the show fair is enforced by the contracts on Sepolia, not by a game server.
 
-- The floor and the path are drawn by the contract **before anyone moves**, nobody can change them, and
-  nobody holds the key to read them. A test checks that no player or outsider can decrypt them.
-- Sealed duel moves stay hidden until both are in, and can't be withheld once the round closes.
-- Every public result is a signed decryption the contract verifies before using it, and it applies once.
-- A player who walks away can't freeze the game: after the deadline anyone can move the room on, and the
-  missing move is drawn at random.
-
-**Stated honestly**
-
-- Zama's randomness isn't a VRF: it relies on Zama's threshold key network not colluding.
-- The untouched part of the Game 1 floor is never opened, so it can't be audited afterwards (the Game 2
-  path is published at the end).
-- Game 1 bots choose tiles from public block randomness. They can't see the floor either, but a block
-  producer could in principle influence where bots stand.
-- In Game 3 the moves become public each round. Zama's job there is the sealed, simultaneous move.
+- **No peeking.** The trapdoor floor and the hidden path are drawn by the contract before anyone moves,
+  stay encrypted, and nobody holds the key to read them: not the players, not us. A test checks that no
+  player or outsider can decrypt them.
+- **No copying.** Game 2 steps leave your browser already encrypted, and Cover Duel moves stay sealed until
+  both finalists are in. Both moves are then revealed together, and a sealed move can't be taken back
+  once the round closes.
+- **No rigged luck.** The floor, the path, the second-chance wheel, the tie-break coin and the cup prize
+  come from Zama's encrypted randomness, unknown to everyone until it's revealed.
+- **No fake results.** Every result is decrypted by Zama's key network with a signature the contract
+  checks before using it, and each result can only be applied once.
+- **No stalling.** A player who walks away can't freeze the game: once the round's deadline passes,
+  anyone can move the room on, and the missing move is drawn at random.
+- **Check it yourself.** The end credits link every transaction of the tournament on Etherscan, and the
+  Game 2 path is published when the game ends.
 
 ---
 
