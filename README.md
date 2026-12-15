@@ -8,6 +8,11 @@ sealed moves are encrypted on Ethereum Sepolia with [Zama](https://docs.zama.org
 encryption (FHE). The contracts play the game on that encrypted data, and nobody can peek: not the other
 players, not a server, not even the contracts themselves.
 
+**What the champion wins:** the **Jumble Cup**, a secret prize of 100 to 1,123 **CUP** tokens. CUP is a
+confidential token built on [OpenZeppelin Confidential Contracts](https://github.com/OpenZeppelin/openzeppelin-confidential-contracts)
+(ERC7984). The amount is drawn in secret, stays encrypted on-chain, and only the champion can ever see
+it.
+
 Built for the **Zama Developer Program, Mainnet Season 5** (confidential onchain games).
 
 | | |
