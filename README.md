@@ -22,7 +22,6 @@ Built for the **Zama Developer Program, Mainnet Season 5** (confidential onchain
 | | |
 |---|---|
 | ▶️ **Play it** | **https://jumble-games.vercel.app** (desktop browser) |
-| 🎬 **Pitch video** | **https://youtu.be/7Szz_Tio8xA** (3 minutes) |
 | ⛓️ **Network** | Ethereum Sepolia, [5 contracts](#the-contracts-on-sepolia) |
 | 🧩 **Built with** | Zama FHEVM, OpenZeppelin Confidential Contracts (ERC7984), React + three.js |
 
