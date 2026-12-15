@@ -15,10 +15,14 @@ it.
 
 Built for the **Zama Developer Program, Mainnet Season 5** (confidential onchain games).
 
+[![Watch the Jumble Games pitch and demo on YouTube](https://img.youtube.com/vi/7Szz_Tio8xA/maxresdefault.jpg)](https://youtu.be/7Szz_Tio8xA)
+
+<p align="center"><b>▶️ <a href="https://youtu.be/7Szz_Tio8xA">Watch the 3-minute pitch and demo</a></b></p>
+
 | | |
 |---|---|
 | ▶️ **Play it** | **https://jumble-games.vercel.app** (desktop browser) |
-| 🎬 **Pitch video** | _link added at submission_ |
+| 🎬 **Pitch video** | **https://youtu.be/7Szz_Tio8xA** (3 minutes) |
 | ⛓️ **Network** | Ethereum Sepolia, [5 contracts](#the-contracts-on-sepolia) |
 | 🧩 **Built with** | Zama FHEVM, OpenZeppelin Confidential Contracts (ERC7984), React + three.js |
 
