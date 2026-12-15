@@ -36,6 +36,21 @@
   z-index: -1;
 }
 
+/* Required notice, pinned to the bottom of every front-of-house screen. */
+.front-ui > .disclaimer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(217, 222, 232, 0.62);
+  pointer-events: none;
+}
+
 /* ---- top bar --------------------------------------------------------------------- */
 .front-top {
   display: flex;
@@ -903,4 +918,14 @@
   font-size: 14px;
   line-height: 1.45;
   color: #aab3c4;
+}
+
+/* Phones: the disclaimer wraps to two lines, so keep the menus clear of it. */
+@media (max-width: 720px) {
+  .front-ui {
+    padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 34px);
+  }
+  .front-ui > .disclaimer {
+    font-size: 11px;
+  }
 }

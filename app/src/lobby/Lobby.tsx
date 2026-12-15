@@ -111,6 +111,7 @@ export function Lobby({ onPractice }: { onPractice: (seat: number, game: StartGa
             }}
           />
         )}
+        <p className="disclaimer">This project is not audited, endorsed or operated by Zama. Use at your own risk.</p>
       </div>
     </div>
   )
