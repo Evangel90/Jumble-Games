@@ -7,3 +7,7 @@
 /app/dist
 .env
 .env.*
+
+# Local demo video and subtitle files
+/*.mp4
+/*.srt
